@@ -1,0 +1,1187 @@
+﻿=== ARQUIVO: C:\laragon\www\sistema-oficina\aba_adm.php ===
+<?php
+// Trava de senha Hadade
+if (isset($_POST['senha_adm'])) {
+    if ($_POST['senha_adm'] === 'Hadade') {
+        $_SESSION['adm_liberado'] = true;
+    } else {
+        $erroSenha = "Senha incorreta.";
+    }
+}
+
+if (isset($_GET['bloquear_adm'])) {
+    unset($_SESSION['adm_liberado']);
+    echo "<script>location.href='?aba=adm';</script>";
+    exit;
+}
+
+if (empty($_SESSION['adm_liberado'])):
+?>
+<div class="card" style="max-width:400px; margin: 70px auto; text-align:center;">
+    <h2>Acesso Restrito â€” Adm</h2>
+    <p style="color:#6b7280; font-size:0.9em;">Informe a senha administrativa para acessar o painel financeiro e o lanÃ§amento de estoque.</p>
+    <?php if(!empty($erroSenha)): ?><div class="alerta-erro"><?= $erroSenha ?></div><?php endif; ?>
+    <form method="POST">
+        <input type="password" name="senha_adm" placeholder="Senha" required autofocus>
+        <button type="submit" class="btn-shineray" style="width:100%;">ACESSAR PAINEL ADM</button>
+    </form>
+</div>
+<?php
+return;
+endif;
+
+// --- AÃ‡Ã•ES DENTRO DO ADM ---
+$msg = "";
+
+// LanÃ§ar peÃ§a no estoque
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
+    $cod = trim($_POST['codigo']);
+    $nome = trim($_POST['nome_peca']);
+    $qtd = (int)$_POST['quantidade'];
+    $val = (float)$_POST['valor_unitario'];
+
+    $stmt = $conn->prepare("INSERT INTO estoque_pecas (codigo, nome_peca, quantidade, valor_unitario) VALUES (?, ?, ?, ?)");
+    $stmt->bind_param("ssid", $cod, $nome, $qtd, $val);
+    $stmt->execute();
+    $msg = "PeÃ§a lanÃ§ada e jÃ¡ disponÃ­vel na aba Estoque.";
+}
+
+if (isset($_GET['remover_peca'])) {
+    $conn->query("DELETE FROM estoque_pecas WHERE id = " . (int)$_GET['remover_peca']);
+    $msg = "PeÃ§a removida do estoque.";
+}
+
+// Salvar Logomarca
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_logo'])) {
+    $logoPath = $cfg['logo_path'];
+    if (!empty($_FILES['logo']['name'])) {
+        $logoPath = "logo/" . time() . "_" . basename($_FILES['logo']['name']);
+        move_uploaded_file($_FILES['logo']['tmp_name'], $logoPath);
+        $stmt = $conn->prepare("UPDATE config_oficina SET logo_path=? WHERE id=1");
+        $stmt->bind_param("s", $logoPath);
+        $stmt->execute();
+        $msg = "Logomarca atualizada com sucesso.";
+    }
+}
+
+// CÃ¡lculos Financeiros (Apenas ServiÃ§os ConcluÃ­dos vs. Despesas de PeÃ§as/Extras â€” sem salÃ¡rio fixo)
+$qFin = $conn->query("SELECT 
+    COALESCE(SUM(CASE WHEN status='ConcluÃ­do' THEN valor_servico ELSE 0 END), 0) AS faturamento,
+    COALESCE(SUM(custo_pecas_estoque + gasto_excedente), 0) AS despesas
+    FROM ordens_servico")->fetch_assoc();
+
+$faturamento = (float)$qFin['faturamento'];
+$despesas = (float)$qFin['despesas'];
+$lucroLiquido = $faturamento - $despesas;
+
+$pecasLista = $conn->query("SELECT * FROM estoque_pecas ORDER BY id DESC");
+$servicosLista = $conn->query("SELECT * FROM ordens_servico ORDER BY id DESC");
+?>
+
+<div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+        <h2 style="margin:0;">Painel Administrativo â€” SISTEMA G3</h2>
+        <small style="color:#6b7280;">Controle financeiro restrito e abastecimento de estoque</small>
+    </div>
+    <a href="?aba=adm&bloquear_adm=1" class="btn" style="background:#e5e7eb; color:#111;">Bloquear Aba Adm</a>
+</div>
+
+<?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:18px; display:block;"><?= $msg ?></div><?php endif; ?>
+
+<!-- GRÃFICO DE LUCRO E DESPESAS -->
+<div class="grid-2">
+    <div class="card">
+        <h3>GrÃ¡fico: Lucro vs. Despesas</h3>
+        <canvas id="graficoFinanceiro" height="190"></canvas>
+    </div>
+
+    <div class="card" style="display:flex; flex-direction:column; justify-content:center;">
+        <h3>Resumo Financeiro Geral</h3>
+        <div style="padding:14px; background:#f8fafc; border-left:4px solid #198754; margin-bottom:12px;">
+            <span style="font-size:0.85em; color:#64748b;">Faturamento Bruto (ServiÃ§os ConcluÃ­dos)</span><br>
+            <strong style="font-size:1.3em; color:#198754;"><?= formatarRS($faturamento) ?></strong>
+        </div>
+        <div style="padding:14px; background:#f8fafc; border-left:4px solid #d90429; margin-bottom:12px;">
+            <span style="font-size:0.85em; color:#64748b;">Total de Despesas (PeÃ§as e Gastos Extras)</span><br>
+            <strong style="font-size:1.3em; color:#d90429;"><?= formatarRS($despesas) ?></strong>
+        </div>
+        <div style="padding:14px; background:#16171a; color:#fff; border-radius:4px;">
+            <span style="font-size:0.85em; color:#9ca3af;">Lucro LÃ­quido Real</span><br>
+            <strong style="font-size:1.4em; color:<?= $lucroLiquido>=0 ? '#4ade80' : '#f87171' ?>;"><?= formatarRS($lucroLiquido) ?></strong>
+        </div>
+    </div>
+</div>
+
+<script src="https://jsdelivr.net"></script>
+<script>
+new Chart(document.getElementById('graficoFinanceiro'), {
+    type: 'bar',
+    data: {
+        labels: ['Despesas (PeÃ§as/Extras)', 'Lucro LÃ­quido'],
+        datasets: [{
+            label: 'Valor em R$',
+            data: [<?= $despesas ?>, <?= max(0, $lucroLiquido) ?>],
+            backgroundColor: ['#d90429', '#198754'],
+            borderRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } }
+    }
+});
+</script>
+
+<!-- LANÃ‡AR PEÃ‡AS NO ESTOQUE -->
+<div class="card">
+    <h3>LanÃ§ar PeÃ§as no Estoque</h3>
+    <form method="POST" class="grid-3">
+        <input type="hidden" name="lancar_peca_adm" value="1">
+        <div>
+            <label>CÃ³digo / ReferÃªncia</label>
+            <input type="text" name="codigo" placeholder="Ex: SH-102">
+        </div>
+        <div>
+            <label>Nome da PeÃ§a</label>
+            <input type="text" name="nome_peca" required placeholder="Ex: Kit RelaÃ§Ã£o Completo">
+        </div>
+        <div>
+            <label>Quantidade</label>
+            <input type="number" name="quantidade" min="1" value="1" required>
+        </div>
+        <div>
+            <label>Valor de Custo UnitÃ¡rio (R$)</label>
+            <input type="number" step="0.01" name="valor_unitario" required placeholder="0.00">
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn-shineray" style="width:100%;">Adicionar ao Estoque</button>
+        </div>
+    </form>
+
+    <table>
+        <thead>
+            <tr><th>CÃ³digo</th><th>PeÃ§a</th><th>Qtd. DisponÃ­vel</th><th>Valor UnitÃ¡rio</th><th>AÃ§Ã£o</th></tr>
+        </thead>
+        <tbody>
+            <?php while($p = $pecasLista->fetch_assoc()): ?>
+            <tr>
+                <td><?= htmlspecialchars($p['codigo']) ?></td>
+                <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
+                <td><?= $p['quantidade'] ?> un.</td>
+                <td><?= formatarRS($p['valor_unitario']) ?></td>
+                <td><a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Remover esta peÃ§a?')">Excluir</a></td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+
+<!-- CONSULTA DE VALORES E COMPROVANTES -->
+<div class="card">
+    <h3>HistÃ³rico Financeiro por ServiÃ§o e Comprovantes</h3>
+    <table>
+        <thead>
+            <tr><th>Data</th><th>Cliente / Moto</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th></tr>
+        </thead>
+        <tbody>
+            <?php while($s = $servicosLista->fetch_assoc()): 
+                $custo = $s['custo_pecas_estoque'] + $s['gasto_excedente'];
+                $lucro = $s['valor_servico'] - $custo;
+            ?>
+            <tr>
+                <td><?= date('d/m/Y', strtotime($s['data_entrada'])) ?></td>
+                <td><strong><?= htmlspecialchars($s['cliente']) ?></strong><br><small><?= htmlspecialchars($s['modelo_moto']) ?> (<?= htmlspecialchars($s['chassi']) ?>)</small></td>
+                <td><?= formatarRS($s['valor_servico']) ?></td>
+                <td style="color:#d90429;"><?= formatarRS($custo) ?></td>
+                <td style="color:#198754;"><strong><?= formatarRS($lucro) ?></strong></td>
+                <td>
+                    <?php if($s['comprovante_pagamento']): ?><a href="<?= $s['comprovante_pagamento'] ?>" target="_blank" class="btn btn-verde" style="padding:4px 8px; font-size:0.8em;">Pagamento</a><?php endif; ?>
+                    <?php if($s['comprovante_gasto']): ?><a href="<?= $s['comprovante_gasto'] ?>" target="_blank" class="btn btn-laranja" style="padding:4px 8px; font-size:0.8em;">Nota Gasto</a><?php endif; ?>
+                </td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+
+<!-- LOGOMARCA PARA O LAUDO PDF -->
+<div class="card">
+    <h3>Logomarca (Laudo PDF)</h3>
+    <form method="POST" enctype="multipart/form-data" class="grid-2">
+        <input type="hidden" name="salvar_logo" value="1">
+        <div>
+            <label>Arquivo da Logomarca (PNG ou JPG)</label>
+            <input type="file" name="logo" accept="image/*" required>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn-verde">Salvar Logomarca</button>
+        </div>
+    </form>
+</div>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\aba_estoque.php ===
+<?php
+$ehAdmin = ($_SESSION['perfil'] === 'oficina');
+$msg = "";
+
+if ($ehAdmin && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['nova_peca'])) {
+    $cod = $_POST['codigo'];
+    $nome = $_POST['nome_peca'];
+    $qtd = (int)$_POST['quantidade'];
+    $val = (float)$_POST['valor_unitario'];
+
+    $stmt = $conn->prepare("INSERT INTO estoque_pecas (codigo, nome_peca, quantidade, valor_unitario) VALUES (?, ?, ?, ?)");
+    $stmt->bind_param("ssid", $cod, $nome, $qtd, $val);
+    $stmt->execute();
+    $msg = "PeÃ§a adicionada ao estoque da Casa de PeÃ§as!";
+}
+
+if ($ehAdmin && isset($_GET['del_peca'])) {
+    $conn->query("DELETE FROM estoque_pecas WHERE id = " . (int)$_GET['del_peca']);
+    $msg = "PeÃ§a removida!";
+}
+
+$pecas = $conn->query("SELECT * FROM estoque_pecas ORDER BY nome_peca ASC");
+?>
+
+<?php if ($ehAdmin): ?>
+<div class="card">
+    <h2>ðŸª LanÃ§ar PeÃ§as DisponÃ­veis (Estoque Casa de PeÃ§as)</h2>
+    <?php if($msg): ?><div class="badge bg-concluido" style="padding:10px; margin-bottom:10px; display:block;"><?= $msg ?></div><?php endif; ?>
+    <form method="POST" class="grid-2">
+        <input type="hidden" name="nova_peca" value="1">
+        <div>
+            <label>CÃ³digo / ReferÃªncia</label>
+            <input type="text" name="codigo" placeholder="Ex: PC-01">
+        </div>
+        <div>
+            <label>Nome da PeÃ§a</label>
+            <input type="text" name="nome_peca" required placeholder="Ex: Kit RelaÃ§Ã£o CG 160">
+        </div>
+        <div>
+            <label>Quantidade DisponÃ­vel</label>
+            <input type="number" name="quantidade" required min="1" value="1">
+        </div>
+        <div>
+            <label>Valor UnitÃ¡rio de Custo (R$)</label>
+            <input type="number" step="0.01" name="valor_unitario" required placeholder="0.00">
+        </div>
+        <div style="grid-column: span 2;">
+            <button type="submit" class="btn-azul">âž• Cadastrar PeÃ§a no Estoque</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
+
+<div class="card">
+    <h2>ðŸ“¦ PeÃ§as DisponÃ­veis no Estoque <?= !$ehAdmin ? '(Modo Apenas VisualizaÃ§Ã£o)' : '' ?></h2>
+    <table>
+        <thead>
+            <tr>
+                <th>CÃ³digo</th>
+                <th>PeÃ§a</th>
+                <th>Qtd. DisponÃ­vel</th>
+                <th>Valor UnitÃ¡rio</th>
+                <?php if($ehAdmin): ?><th>AÃ§Ã£o</th><?php endif; ?>
+            </tr>
+        </thead>
+        <tbody>
+            <?php while($p = $pecas->fetch_assoc()): ?>
+            <tr>
+                <td><?= htmlspecialchars($p['codigo']) ?></td>
+                <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
+                <td><span class="badge <?= $p['quantidade']>0 ? 'bg-concluido' : 'bg-fila' ?>"><?= $p['quantidade'] ?> un.</span></td>
+                <td><?= formatarRS($p['valor_unitario']) ?></td>
+                <?php if($ehAdmin): ?>
+                <td><a href="?aba=estoque&del_peca=<?= $p['id'] ?>" class="btn btn-vermelho" onclick="return confirm('Excluir peÃ§a?')">ðŸ—‘ï¸</a></td>
+                <?php endif; ?>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\aba_mecanico.php ===
+<?php
+$msg = "";
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
+    $os_id = (int)$_POST['os_id'];
+    $peca_id = (int)$_POST['peca_id'];
+    $qtd = (int)$_POST['qtd'];
+    $mes = date('Y-m');
+
+    $p = $conn->query("SELECT * FROM estoque_pecas WHERE id = $peca_id")->fetch_assoc();
+    if ($p && $p['quantidade'] >= $qtd && $qtd > 0) {
+        $totalPeca = $p['valor_unitario'] * $qtd;
+        $conn->query("UPDATE estoque_pecas SET quantidade = quantidade - $qtd WHERE id = $peca_id");
+        
+        $stmt = $conn->prepare("INSERT INTO os_pecas_usadas (os_id, peca_id, nome_peca, quantidade, valor_total, mes_referencia) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("iisids", $os_id, $peca_id, $p['nome_peca'], $qtd, $totalPeca, $mes);
+        $stmt->execute();
+
+        $conn->query("UPDATE ordens_servico SET custo_pecas_estoque = custo_pecas_estoque + $totalPeca WHERE id = $os_id");
+        $msg = "PeÃ§a lanÃ§ada! O valor de " . formatarRS($totalPeca) . " jÃ¡ foi somado no Gasto Mensal.";
+    } else {
+        $msg = "Erro: Quantidade indisponÃ­vel no estoque da Casa de PeÃ§as!";
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
+    $os_id = (int)$_POST['os_id'];
+    $laudo = $_POST['laudo_mecanico'];
+    $gastoExt = (float)$_POST['gasto_excedente'];
+    $descExt = $_POST['desc_gasto_excedente'];
+    $status = $_POST['status'];
+
+    $atual = $conn->query("SELECT comprovante_gasto, comprovante_pagamento FROM ordens_servico WHERE id = $os_id")->fetch_assoc();
+    $pathGasto = $atual['comprovante_gasto'];
+    $pathPagto = $atual['comprovante_pagamento'];
+
+    if (!empty($_FILES['foto_gasto']['name'])) {
+        $nomeArq = time() . "_gasto_" . basename($_FILES['foto_gasto']['name']);
+        $pathGasto = "comprovantes_gastos/" . $nomeArq;
+        move_uploaded_file($_FILES['foto_gasto']['tmp_name'], $pathGasto);
+    }
+
+    if (!empty($_FILES['foto_pagamento']['name'])) {
+        $nomeArq2 = time() . "_pagto_" . basename($_FILES['foto_pagamento']['name']);
+        $pathPagto = "comprovantes_clientes/" . $nomeArq2;
+        move_uploaded_file($_FILES['foto_pagamento']['tmp_name'], $pathPagto);
+    }
+
+    $stmt = $conn->prepare("UPDATE ordens_servico SET laudo_mecanico=?, gasto_excedente=?, desc_gasto_excedente=?, comprovante_gasto=?, comprovante_pagamento=?, status=? WHERE id=?");
+    $stmt->bind_param("sdssssi", $laudo, $gastoExt, $descExt, $pathGasto, $pathPagto, $status, $os_id);
+    $stmt->execute();
+    $msg = "Ficha da moto atualizada com sucesso!";
+}
+
+$fila = $conn->query("SELECT * FROM ordens_servico ORDER BY FIELD(status, 'Na Fila', 'ConcluÃ­do'), id ASC");
+$selecionada = isset($_GET['id']) ? $conn->query("SELECT * FROM ordens_servico WHERE id = " . (int)$_GET['id'])->fetch_assoc() : null;
+$pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade > 0 ORDER BY nome_peca ASC");
+?>
+
+<?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
+
+<div class="card">
+    <h2>ðŸ”§ Fila de Atendimento (Por Ordem de Chegada)</h2>
+    <p style="color:#57606f; font-size:0.9em;">Clique em um cliente abaixo para abrir o laudo, lanÃ§ar peÃ§as e anexar comprovantes.</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Ordem</th>
+                <th>Chegada</th>
+                <th>Cliente / Moto</th>
+                <th>Chassi / KM</th>
+                <th>Status</th>
+                <th>AÃ§Ã£o</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php $pos = 1; while($f = $fila->fetch_assoc()): ?>
+            <tr style="<?= ($selecionada && $selecionada['id']==$f['id']) ? 'background:#dff9fb;' : '' ?>">
+                <td><strong>#<?= $pos++ ?></strong></td>
+                <td><?= date('d/m H:i', strtotime($f['data_entrada'])) ?></td>
+                <td><strong><?= htmlspecialchars($f['cliente']) ?></strong><br><?= htmlspecialchars($f['modelo_moto']) ?></td>
+                <td><?= htmlspecialchars($f['chassi']) ?><br><small>KM: <?= htmlspecialchars($f['km_chegada']) ?></small></td>
+                <td><span class="badge <?= $f['status']==='ConcluÃ­do'?'bg-concluido':'bg-fila' ?>"><?= $f['status'] ?></span></td>
+                <td><a href="?aba=mecanico&id=<?= $f['id'] ?>" class="btn btn-azul">ðŸ” Abrir Moto</a></td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+
+<?php if ($selecionada): ?>
+<div class="card" style="border-top: 4px solid #0984e3;">
+    <h3>ðŸï¸ Ficha TÃ©cnica: <?= htmlspecialchars($selecionada['modelo_moto']) ?> (Chassi: <?= htmlspecialchars($selecionada['chassi']) ?>)</h3>
+    <p><strong>Cliente:</strong> <?= htmlspecialchars($selecionada['cliente']) ?> | <strong>KM Chegada:</strong> <?= htmlspecialchars($selecionada['km_chegada']) ?> | <strong>Valor Cobrado:</strong> <?= formatarRS($selecionada['valor_servico']) ?></p>
+    <div style="background:#f8f9fa; padding:10px; border-left:4px solid #f39c12; margin-bottom:15px;">
+        <strong>Demanda enviada pelo Vendedor:</strong><br><?= nl2br(htmlspecialchars($selecionada['demanda_vendedor'])) ?>
+    </div>
+
+    <div style="background:#f1f2f6; padding:15px; border-radius:6px; margin-bottom:20px;">
+        <h4>ðŸª Utilizar PeÃ§a do Estoque (Casa de PeÃ§as)</h4>
+        <form method="POST" class="grid-3">
+            <input type="hidden" name="adicionar_peca" value="1">
+            <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
+            <div>
+                <label>PeÃ§a DisponÃ­vel</label>
+                <select name="peca_id" required>
+                    <option value="">-- Selecione a peÃ§a --</option>
+                    <?php while($p = $pecasDisponiveis->fetch_assoc()): ?>
+                        <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['nome_peca']) ?> (Disp: <?= $p['quantidade'] ?> | <?= formatarRS($p['valor_unitario']) ?>)</option>
+                    <?php endwhile; ?>
+                </select>
+            </div>
+            <div>
+                <label>Quantidade</label>
+                <input type="number" name="qtd" value="1" min="1" required>
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+                <button type="submit" class="btn-laranja" style="width:100%;">âž• LanÃ§ar PeÃ§a no Custo</button>
+            </div>
+        </form>
+
+        <?php
+        $usadas = $conn->query("SELECT * FROM os_pecas_usadas WHERE os_id = " . $selecionada['id']);
+        if ($usadas->num_rows > 0):
+        ?>
+        <small><strong>PeÃ§as jÃ¡ lanÃ§adas nesta moto (Total: <?= formatarRS($selecionada['custo_pecas_estoque']) ?>):</strong></small>
+        <ul style="margin:5px 0; font-size:0.9em;">
+            <?php while($u = $usadas->fetch_assoc()): ?>
+                <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> â€” <strong><?= formatarRS($u['valor_total']) ?></strong></li>
+            <?php endwhile; ?>
+        </ul>
+        <?php endif; ?>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="salvar_laudo" value="1">
+        <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
+
+        <label>Laudo da AnÃ¡lise e ServiÃ§os Realizados na Moto (SairÃ¡ no PDF do Cliente)</label>
+        <textarea name="laudo_mecanico" rows="4" required placeholder="Descreva tudo o que foi analisado, ajustado e trocado..."><?= htmlspecialchars($selecionada['laudo_mecanico']) ?></textarea>
+
+        <div class="grid-3">
+            <div>
+                <label>Gasto Excedente / PeÃ§a Fora do Estoque (R$)</label>
+                <input type="number" step="0.01" name="gasto_excedente" value="<?= $selecionada['gasto_excedente'] ?>">
+            </div>
+            <div>
+                <label>DescriÃ§Ã£o do Gasto Extra</label>
+                <input type="text" name="desc_gasto_excedente" value="<?= htmlspecialchars($selecionada['desc_gasto_excedente']) ?>" placeholder="Ex: RetÃ­fica / Parafuso especial">
+            </div>
+            <div>
+                <label>Anexar Comprovante do Gasto (Imagem)</label>
+                <input type="file" name="foto_gasto" accept="image/*">
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label>ðŸ’³ Anexar Comprovante de Pagamento do Cliente (Imagem/PDF)</label>
+                <input type="file" name="foto_pagamento" accept="image/*,.pdf">
+            </div>
+            <div>
+                <label>Status do ServiÃ§o</label>
+                <select name="status">
+                    <option value="Na Fila" <?= $selecionada['status']==='Na Fila'?'selected':'' ?>>â³ Em Andamento / Na Fila</option>
+                    <option value="ConcluÃ­do" <?= $selecionada['status']==='ConcluÃ­do'?'selected':'' ?>>âœ… ConcluÃ­do (Finalizar ServiÃ§o)</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-verde">ðŸ’¾ Salvar Laudo e Atualizar BalanÃ§o</button>
+        <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">ðŸ“„ Emitir Laudo PDF para Cliente</a>
+    </form>
+</div>
+<?php endif; ?>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\aba_montagens.php ===
+<?php
+$msg = "";
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['nova_montagem'])) {
+    $dataM = $_POST['data_montagem'];
+    $chassi = strtoupper(trim($_POST['chassi']));
+    $modelo = $_POST['modelo'];
+    $estado = $_POST['estado_moto'];
+    $obs = $_POST['observacao'];
+    $mes = date('Y-m', strtotime($dataM));
+
+    $stmt = $conn->prepare("INSERT INTO montagens (data_montagem, chassi, modelo, estado_moto, observacao, mes_referencia) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("ssssss", $dataM, $chassi, $modelo, $estado, $obs, $mes);
+    $stmt->execute();
+    $msg = "Montagem registrada no histÃ³rico!";
+}
+
+$mesAtual = date('Y-m');
+$totalMes = $conn->query("SELECT COUNT(*) as qtd FROM montagens WHERE mes_referencia = '$mesAtual'")->fetch_assoc()['qtd'];
+$totalGeral = $conn->query("SELECT COUNT(*) as qtd FROM montagens")->fetch_assoc()['qtd'];
+$listaMontagens = $conn->query("SELECT * FROM montagens ORDER BY data_montagem DESC, id DESC");
+?>
+
+<div class="grid-2">
+    <div class="card" style="text-align:center; border-left: 5px solid #0984e3;">
+        <span style="color:#57606f;">Motos Montadas neste MÃªs (<?= date('m/Y') ?>)</span>
+        <h1 style="margin:5px 0; color:#0984e3; font-size:2.2em;"><?= $totalMes ?> motos</h1>
+    </div>
+    <div class="card" style="text-align:center; border-left: 5px solid #20bf6b;">
+        <span style="color:#57606f;">Total HistÃ³rico de Motos Montadas</span>
+        <h1 style="margin:5px 0; color:#20bf6b; font-size:2.2em;"><?= $totalGeral ?> motos</h1>
+    </div>
+</div>
+
+<div class="card">
+    <h2>ðŸ­ Registrar Montagem de Moto (Lotes)</h2>
+    <?php if($msg): ?><div class="badge bg-concluido" style="padding:10px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
+
+    <form method="POST">
+        <input type="hidden" name="nova_montagem" value="1">
+        <div class="grid-3">
+            <div>
+                <label>Data da Montagem</label>
+                <input type="date" name="data_montagem" value="<?= date('Y-m-d') ?>" required>
+            </div>
+            <div>
+                <label>NÃºmero do Chassi</label>
+                <input type="text" name="chassi" required placeholder="Ex: 9C2KC1670...">
+            </div>
+            <div>
+                <label>Modelo da Moto</label>
+                <input type="text" name="modelo" required placeholder="Ex: Pop 110i / Biz 125">
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label>Estado da Moto apÃ³s Montagem</label>
+                <select name="estado_moto" required>
+                    <option value="Em Perfeito Estado">âœ… Em Perfeito Estado</option>
+                    <option value="Com Avaria de Transporte / Risco">âš ï¸ Com Avaria de Transporte / Risco</option>
+                    <option value="Faltando PeÃ§a do Lote">âŒ Faltando PeÃ§a do Lote</option>
+                </select>
+            </div>
+            <div>
+                <label>ObservaÃ§Ãµes do MecÃ¢nico (Opcional)</label>
+                <input type="text" name="observacao" placeholder="Ex: Lote 04 - Tudo conferido e testado">
+            </div>
+        </div>
+
+        <button type="submit" class="btn-verde">ðŸ’¾ Salvar Montagem no Sistema</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>ðŸ“‹ HistÃ³rico Completo de Montagens</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Chassi</th>
+                <th>Modelo</th>
+                <th>Estado da Moto</th>
+                <th>ObservaÃ§Ã£o</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php while($m = $listaMontagens->fetch_assoc()): ?>
+            <tr>
+                <td><?= date('d/m/Y', strtotime($m['data_montagem'])) ?></td>
+                <td><strong><?= htmlspecialchars($m['chassi']) ?></strong></td>
+                <td><?= htmlspecialchars($m['modelo']) ?></td>
+                <td><span class="badge <?= strpos($m['estado_moto'], 'Perfeito')!==false ? 'bg-concluido' : 'bg-fila' ?>"><?= htmlspecialchars($m['estado_moto']) ?></span></td>
+                <td><?= htmlspecialchars($m['observacao']) ?></td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\aba_vendedor.php ===
+<?php
+// Trava de senha Hadade
+if (isset($_POST['senha_adm'])) {
+    if ($_POST['senha_adm'] === 'Hadade') {
+        $_SESSION['adm_liberado'] = true;
+    } else {
+        $erroSenha = "Senha incorreta.";
+    }
+}
+
+if (isset($_GET['bloquear_adm'])) {
+    unset($_SESSION['adm_liberado']);
+    echo "<script>location.href='?aba=adm';</script>";
+    exit;
+}
+
+if (empty($_SESSION['adm_liberado'])):
+?>
+<div class="card" style="max-width:400px; margin: 70px auto; text-align:center;">
+    <h2>Acesso Restrito â€” Adm</h2>
+    <p style="color:#6b7280; font-size:0.9em;">Informe a senha administrativa para acessar o painel financeiro e o lanÃ§amento de estoque.</p>
+    <?php if(!empty($erroSenha)): ?><div class="alerta-erro"><?= $erroSenha ?></div><?php endif; ?>
+    <form method="POST">
+        <input type="password" name="senha_adm" placeholder="Senha" required autofocus>
+        <button type="submit" class="btn-shineray" style="width:100%;">ACESSAR PAINEL ADM</button>
+    </form>
+</div>
+<?php
+return;
+endif;
+
+// --- AÃ‡Ã•ES DENTRO DO ADM ---
+$msg = "";
+
+// LanÃ§ar peÃ§a no estoque
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
+    $cod = trim($_POST['codigo']);
+    $nome = trim($_POST['nome_peca']);
+    $qtd = (int)$_POST['quantidade'];
+    $val = (float)$_POST['valor_unitario'];
+
+    $stmt = $conn->prepare("INSERT INTO estoque_pecas (codigo, nome_peca, quantidade, valor_unitario) VALUES (?, ?, ?, ?)");
+    $stmt->bind_param("ssid", $cod, $nome, $qtd, $val);
+    $stmt->execute();
+    $msg = "PeÃ§a lanÃ§ada e jÃ¡ disponÃ­vel na aba Estoque.";
+}
+
+if (isset($_GET['remover_peca'])) {
+    $conn->query("DELETE FROM estoque_pecas WHERE id = " . (int)$_GET['remover_peca']);
+    $msg = "PeÃ§a removida do estoque.";
+}
+
+// Salvar Logomarca
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_logo'])) {
+    $logoPath = $cfg['logo_path'];
+    if (!empty($_FILES['logo']['name'])) {
+        $logoPath = "logo/" . time() . "_" . basename($_FILES['logo']['name']);
+        move_uploaded_file($_FILES['logo']['tmp_name'], $logoPath);
+        $stmt = $conn->prepare("UPDATE config_oficina SET logo_path=? WHERE id=1");
+        $stmt->bind_param("s", $logoPath);
+        $stmt->execute();
+        $msg = "Logomarca atualizada com sucesso.";
+    }
+}
+
+// CÃ¡lculos Financeiros (Apenas ServiÃ§os ConcluÃ­dos vs. Despesas de PeÃ§as/Extras â€” sem salÃ¡rio fixo)
+$qFin = $conn->query("SELECT 
+    COALESCE(SUM(CASE WHEN status='ConcluÃ­do' THEN valor_servico ELSE 0 END), 0) AS faturamento,
+    COALESCE(SUM(custo_pecas_estoque + gasto_excedente), 0) AS despesas
+    FROM ordens_servico")->fetch_assoc();
+
+$faturamento = (float)$qFin['faturamento'];
+$despesas = (float)$qFin['despesas'];
+$lucroLiquido = $faturamento - $despesas;
+
+$pecasLista = $conn->query("SELECT * FROM estoque_pecas ORDER BY id DESC");
+$servicosLista = $conn->query("SELECT * FROM ordens_servico ORDER BY id DESC");
+?>
+
+<div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+        <h2 style="margin:0;">Painel Administrativo â€” SISTEMA G3</h2>
+        <small style="color:#6b7280;">Controle financeiro restrito e abastecimento de estoque</small>
+    </div>
+    <a href="?aba=adm&bloquear_adm=1" class="btn" style="background:#e5e7eb; color:#111;">Bloquear Aba Adm</a>
+</div>
+
+<?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:18px; display:block;"><?= $msg ?></div><?php endif; ?>
+
+<!-- GRÃFICO DE LUCRO E DESPESAS -->
+<div class="grid-2">
+    <div class="card">
+        <h3>GrÃ¡fico: Lucro vs. Despesas</h3>
+        <canvas id="graficoFinanceiro" height="190"></canvas>
+    </div>
+
+    <div class="card" style="display:flex; flex-direction:column; justify-content:center;">
+        <h3>Resumo Financeiro Geral</h3>
+        <div style="padding:14px; background:#f8fafc; border-left:4px solid #198754; margin-bottom:12px;">
+            <span style="font-size:0.85em; color:#64748b;">Faturamento Bruto (ServiÃ§os ConcluÃ­dos)</span><br>
+            <strong style="font-size:1.3em; color:#198754;"><?= formatarRS($faturamento) ?></strong>
+        </div>
+        <div style="padding:14px; background:#f8fafc; border-left:4px solid #d90429; margin-bottom:12px;">
+            <span style="font-size:0.85em; color:#64748b;">Total de Despesas (PeÃ§as e Gastos Extras)</span><br>
+            <strong style="font-size:1.3em; color:#d90429;"><?= formatarRS($despesas) ?></strong>
+        </div>
+        <div style="padding:14px; background:#16171a; color:#fff; border-radius:4px;">
+            <span style="font-size:0.85em; color:#9ca3af;">Lucro LÃ­quido Real</span><br>
+            <strong style="font-size:1.4em; color:<?= $lucroLiquido>=0 ? '#4ade80' : '#f87171' ?>;"><?= formatarRS($lucroLiquido) ?></strong>
+        </div>
+    </div>
+</div>
+
+<script src="https://jsdelivr.net"></script>
+<script>
+new Chart(document.getElementById('graficoFinanceiro'), {
+    type: 'bar',
+    data: {
+        labels: ['Despesas (PeÃ§as/Extras)', 'Lucro LÃ­quido'],
+        datasets: [{
+            label: 'Valor em R$',
+            data: [<?= $despesas ?>, <?= max(0, $lucroLiquido) ?>],
+            backgroundColor: ['#d90429', '#198754'],
+            borderRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } }
+    }
+});
+</script>
+
+<!-- LANÃ‡AR PEÃ‡AS NO ESTOQUE -->
+<div class="card">
+    <h3>LanÃ§ar PeÃ§as no Estoque</h3>
+    <form method="POST" class="grid-3">
+        <input type="hidden" name="lancar_peca_adm" value="1">
+        <div>
+            <label>CÃ³digo / ReferÃªncia</label>
+            <input type="text" name="codigo" placeholder="Ex: SH-102">
+        </div>
+        <div>
+            <label>Nome da PeÃ§a</label>
+            <input type="text" name="nome_peca" required placeholder="Ex: Kit RelaÃ§Ã£o Completo">
+        </div>
+        <div>
+            <label>Quantidade</label>
+            <input type="number" name="quantidade" min="1" value="1" required>
+        </div>
+        <div>
+            <label>Valor de Custo UnitÃ¡rio (R$)</label>
+            <input type="number" step="0.01" name="valor_unitario" required placeholder="0.00">
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn-shineray" style="width:100%;">Adicionar ao Estoque</button>
+        </div>
+    </form>
+
+    <table>
+        <thead>
+            <tr><th>CÃ³digo</th><th>PeÃ§a</th><th>Qtd. DisponÃ­vel</th><th>Valor UnitÃ¡rio</th><th>AÃ§Ã£o</th></tr>
+        </thead>
+        <tbody>
+            <?php while($p = $pecasLista->fetch_assoc()): ?>
+            <tr>
+                <td><?= htmlspecialchars($p['codigo']) ?></td>
+                <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
+                <td><?= $p['quantidade'] ?> un.</td>
+                <td><?= formatarRS($p['valor_unitario']) ?></td>
+                <td><a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Remover esta peÃ§a?')">Excluir</a></td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+
+<!-- CONSULTA DE VALORES E COMPROVANTES -->
+<div class="card">
+    <h3>HistÃ³rico Financeiro por ServiÃ§o e Comprovantes</h3>
+    <table>
+        <thead>
+            <tr><th>Data</th><th>Cliente / Moto</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th></tr>
+        </thead>
+        <tbody>
+            <?php while($s = $servicosLista->fetch_assoc()): 
+                $custo = $s['custo_pecas_estoque'] + $s['gasto_excedente'];
+                $lucro = $s['valor_servico'] - $custo;
+            ?>
+            <tr>
+                <td><?= date('d/m/Y', strtotime($s['data_entrada'])) ?></td>
+                <td><strong><?= htmlspecialchars($s['cliente']) ?></strong><br><small><?= htmlspecialchars($s['modelo_moto']) ?> (<?= htmlspecialchars($s['chassi']) ?>)</small></td>
+                <td><?= formatarRS($s['valor_servico']) ?></td>
+                <td style="color:#d90429;"><?= formatarRS($custo) ?></td>
+                <td style="color:#198754;"><strong><?= formatarRS($lucro) ?></strong></td>
+                <td>
+                    <?php if($s['comprovante_pagamento']): ?><a href="<?= $s['comprovante_pagamento'] ?>" target="_blank" class="btn btn-verde" style="padding:4px 8px; font-size:0.8em;">Pagamento</a><?php endif; ?>
+                    <?php if($s['comprovante_gasto']): ?><a href="<?= $s['comprovante_gasto'] ?>" target="_blank" class="btn btn-laranja" style="padding:4px 8px; font-size:0.8em;">Nota Gasto</a><?php endif; ?>
+                </td>
+            </tr>
+            <?php endwhile; ?>
+        </tbody>
+    </table>
+</div>
+
+<!-- LOGOMARCA PARA O LAUDO PDF -->
+<div class="card">
+    <h3>Logomarca (Laudo PDF)</h3>
+    <form method="POST" enctype="multipart/form-data" class="grid-2">
+        <input type="hidden" name="salvar_logo" value="1">
+        <div>
+            <label>Arquivo da Logomarca (PNG ou JPG)</label>
+            <input type="file" name="logo" accept="image/*" required>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn-verde">Salvar Logomarca</button>
+        </div>
+    </form>
+</div>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\conexao.php ===
+<?php
+session_start();
+$conn = new mysqli("127.0.0.1", "root", "", "oficina");
+if ($conn->connect_error) { die("Erro na conexÃ£o: " . $conn->connect_error); }
+$conn->set_charset("utf8mb4");
+
+// 1. Ordens de ServiÃ§o / Fila Oficina
+$conn->query("CREATE TABLE IF NOT EXISTS ordens_servico (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    cliente VARCHAR(150),
+    telefone VARCHAR(50),
+    modelo_moto VARCHAR(100),
+    chassi VARCHAR(100),
+    km_chegada VARCHAR(50),
+    demanda_vendedor TEXT,
+    laudo_mecanico TEXT,
+    valor_servico DECIMAL(10,2) DEFAULT 0,
+    custo_pecas_estoque DECIMAL(10,2) DEFAULT 0,
+    gasto_excedente DECIMAL(10,2) DEFAULT 0,
+    desc_gasto_excedente VARCHAR(255),
+    comprovante_gasto VARCHAR(255),
+    comprovante_pagamento VARCHAR(255),
+    status VARCHAR(30) DEFAULT 'Na Fila',
+    mes_referencia VARCHAR(7),
+    data_entrada DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
+// 2. Estoque Casa de PeÃ§as
+$conn->query("CREATE TABLE IF NOT EXISTS estoque_pecas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    codigo VARCHAR(50),
+    nome_peca VARCHAR(150),
+    quantidade INT DEFAULT 0,
+    valor_unitario DECIMAL(10,2) DEFAULT 0
+)");
+
+// 3. PeÃ§as usadas na OS
+$conn->query("CREATE TABLE IF NOT EXISTS os_pecas_usadas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    os_id INT,
+    peca_id INT,
+    nome_peca VARCHAR(150),
+    quantidade INT,
+    valor_total DECIMAL(10,2),
+    mes_referencia VARCHAR(7)
+)");
+
+// 4. Montagens de Lotes
+$conn->query("CREATE TABLE IF NOT EXISTS montagens (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    data_montagem DATE,
+    chassi VARCHAR(100),
+    modelo VARCHAR(100),
+    estado_moto VARCHAR(100),
+    observacao TEXT,
+    mes_referencia VARCHAR(7)
+)");
+
+// 5. Investimentos e PatrimÃ´nio
+$conn->query("CREATE TABLE IF NOT EXISTS investimentos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    item VARCHAR(150),
+    categoria VARCHAR(80),
+    quantidade INT DEFAULT 1,
+    valor_investido DECIMAL(10,2) DEFAULT 0,
+    data_registro DATE
+)");
+
+// 6. Vendas de Motos (Ãrea de Vendas)
+$conn->query("CREATE TABLE IF NOT EXISTS vendas_motos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    data_venda DATE,
+    chassi VARCHAR(100),
+    vendedor VARCHAR(100),
+    modelo_moto VARCHAR(100),
+    cliente VARCHAR(150),
+    regiao VARCHAR(100),
+    valor DECIMAL(10,2) DEFAULT 0,
+    banco VARCHAR(80),
+    modo_venda VARCHAR(80),
+    valor_financiado DECIMAL(10,2) DEFAULT 0,
+    forma_pagamento VARCHAR(50),
+    moto_entrada VARCHAR(150),
+    comprovante VARCHAR(255),
+    custo DECIMAL(10,2) DEFAULT 0,
+    total DECIMAL(10,2) DEFAULT 0,
+    observacoes TEXT,
+    mes_referencia VARCHAR(7)
+)");
+
+// 7. Estoque de Motos (Preenchido por Nota de Entrada)
+$conn->query("CREATE TABLE IF NOT EXISTS estoque_motos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    chassi VARCHAR(100),
+    ano_modelo VARCHAR(50),
+    nome_moto VARCHAR(120),
+    nota_imagem VARCHAR(255),
+    data_entrada DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
+// 8. ConfiguraÃ§Ãµes Sistema G3
+$conn->query("CREATE TABLE IF NOT EXISTS config_oficina (
+    id INT PRIMARY KEY,
+    nome_oficina VARCHAR(150),
+    logo_path VARCHAR(255)
+)");
+$conn->query("INSERT IGNORE INTO config_oficina (id, nome_oficina, logo_path) VALUES (1, 'SISTEMA G3', '')");
+
+function formatarRS($v) {
+    return 'R$ ' . number_format((float)$v, 2, ',', '.');
+}
+?>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\estilo.css ===
+* { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+body { margin: 0; background: #f4f5f7; color: #1c1e21; display: flex; min-height: 100vh; }
+
+/* Marca G3 Estilo Shineray */
+.marca-g3 {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-weight: 900; font-size: 1.4em; letter-spacing: 1.5px; color: #fff;
+}
+.marca-g3 .emblema {
+    background: #d90429; color: #fff; padding: 4px 12px;
+    border-radius: 4px; font-style: italic; border-left: 4px solid #fff;
+}
+
+/* Tela de Login */
+.login-body { justify-content: center; align-items: center; background: #121316; }
+.login-box {
+    background: #fff; padding: 40px 35px; border-radius: 6px; width: 380px;
+    text-align: center; border-top: 5px solid #d90429; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+}
+.login-box input {
+    width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #d1d5db;
+    border-radius: 4px; font-size: 0.95em;
+}
+.alerta-erro { background: #d90429; color: #fff; padding: 10px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9em; }
+
+/* Menu Lateral Escuro */
+.sidebar {
+    width: 255px; background: #16171a; color: #e5e7eb;
+    display: flex; flex-direction: column; padding: 22px 16px; border-right: 3px solid #d90429;
+}
+.sidebar-topo { border-bottom: 1px solid #2a2c32; padding-bottom: 18px; margin-bottom: 15px; }
+.menu-titulo {
+    font-size: 0.72em; text-transform: uppercase; color: #8b929e;
+    margin: 18px 0 8px 10px; letter-spacing: 1.2px; font-weight: 700;
+}
+.menu-link {
+    display: flex; align-items: center; gap: 10px; color: #d1d5db;
+    text-decoration: none; padding: 11px 14px; border-radius: 4px;
+    margin-bottom: 4px; font-weight: 500; font-size: 0.92em; transition: 0.15s;
+}
+.menu-link:hover { background: #24262b; color: #fff; }
+.menu-link.ativo { background: #d90429; color: #fff; font-weight: 600; }
+
+/* Ãrea Principal */
+.conteudo { flex: 1; padding: 28px; overflow-y: auto; }
+.card {
+    background: #fff; padding: 24px; border-radius: 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 22px; border-top: 3px solid #d90429;
+}
+.card h2, .card h3 { margin-top: 0; color: #16171a; font-weight: 700; letter-spacing: -0.3px; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+input, textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+    border-radius: 4px; margin-bottom: 14px; font-size: 0.94em; background: #fff;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: #d90429; }
+label { font-weight: 600; font-size: 0.85em; display: block; margin-bottom: 5px; color: #374151; }
+
+/* BotÃµes Corporativos */
+button, .btn {
+    border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-block; font-size: 0.9em; transition: 0.15s;
+}
+.btn-shineray, .btn-azul { background: #d90429; color: #fff; }
+.btn-shineray:hover, .btn-azul:hover { background: #b00321; }
+.btn-verde { background: #198754; color: #fff; }
+.btn-verde:hover { background: #146c43; }
+.btn-vermelho { background: #dc3545; color: #fff; }
+.btn-laranja { background: #343a40; color: #fff; }
+
+.badge { padding: 4px 10px; border-radius: 4px; font-size: 0.78em; font-weight: 700; color: #fff; text-transform: uppercase; }
+.bg-fila { background: #d97706; }
+.bg-concluido { background: #198754; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+th, td { padding: 12px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.91em; }
+th { background: #f8fafc; color: #475569; font-weight: 700; text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.5px; }
+=== ARQUIVO: C:\laragon\www\sistema-oficina\index.php ===
+<?php
+include 'conexao.php';
+
+if (!isset($_SESSION['perfil'])) {
+    header("Location: login.php");
+    exit;
+}
+
+$perfil = $_SESSION['perfil'];
+$aba = $_GET['aba'] ?? ($perfil === 'casadepecas' ? 'estoque' : 'vendedor');
+$cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
+?>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>SISTEMA G3</title>
+    <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-topo">
+        <div class="marca-g3">
+            <span class="emblema">G3</span>
+            <span>SISTEMA G3</span>
+        </div>
+    </div>
+
+    <?php if ($perfil === 'oficina'): ?>
+        <div class="menu-titulo">OperaÃ§Ã£o</div>
+        <a href="?aba=vendedor" class="menu-link <?= $aba==='vendedor'?'ativo':'' ?>">RecepÃ§Ã£o / Clientes</a>
+        <a href="?aba=mecanico" class="menu-link <?= $aba==='mecanico'?'ativo':'' ?>">Fila TÃ©cnica</a>
+        <a href="?aba=montagens" class="menu-link <?= $aba==='montagens'?'ativo':'' ?>">Montagem de Lotes</a>
+        <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque de PeÃ§as</a>
+
+        <div class="menu-titulo">GestÃ£o</div>
+        <a href="?aba=adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Adm</a>
+    <?php else: ?>
+        <div class="menu-titulo">Casa de PeÃ§as</div>
+        <a href="?aba=estoque" class="menu-link ativo">Estoque DisponÃ­vel</a>
+    <?php endif; ?>
+
+    <a href="logout.php" class="menu-link" style="margin-top:auto; color:#f87171;">Encerrar SessÃ£o</a>
+</aside>
+
+<main class="conteudo">
+    <?php
+    if ($perfil === 'casadepecas') {
+        include 'aba_estoque.php';
+    } else {
+        if ($aba === 'vendedor') include 'aba_vendedor.php';
+        elseif ($aba === 'mecanico') include 'aba_mecanico.php';
+        elseif ($aba === 'montagens') include 'aba_montagens.php';
+        elseif ($aba === 'estoque') include 'aba_estoque.php';
+        elseif ($aba === 'adm') include 'aba_adm.php';
+    }
+    ?>
+</main>
+
+</body>
+</html>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\laudo_pdf.php ===
+<?php
+include 'conexao.php';
+$id = (int)($_GET['id'] ?? 0);
+$os = $conn->query("SELECT * FROM ordens_servico WHERE id = $id")->fetch_assoc();
+$cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
+$pecas = $conn->query("SELECT * FROM os_pecas_usadas WHERE os_id = $id");
+if (!$os) die("Ordem de serviÃ§o nÃ£o encontrada.");
+?>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Laudo TÃ©cnico - OS #<?= $os['id'] ?></title>
+    <style>
+        body { font-family: Arial, sans-serif; color: #222; padding: 30px; max-width: 800px; margin: 0 auto; }
+        .topo { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px; }
+        .topo img { max-height: 85px; }
+        .bloco { border: 1px solid #ccc; padding: 15px; border-radius: 6px; margin-bottom: 15px; line-height: 1.6; }
+        .titulo-bloco { font-weight: bold; background: #eee; padding: 6px 10px; margin: -15px -15px 10px -15px; border-bottom: 1px solid #ccc; }
+        .total { text-align: right; font-size: 1.3em; font-weight: bold; margin-top: 20px; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body onload="window.print()">
+
+<div class="no-print" style="margin-bottom:15px; text-align:right;">
+    <button onclick="window.print()" style="padding:10px 20px; background:#20bf6b; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:bold;">ðŸ–¨ï¸ Salvar em PDF / Imprimir</button>
+</div>
+
+<div class="topo">
+    <div>
+        <?php if($cfg['logo_path']): ?>
+            <img src="<?= $cfg['logo_path'] ?>" alt="Logo">
+        <?php else: ?>
+            <h2><?= htmlspecialchars($cfg['nome_oficina']) ?></h2>
+        <?php endif; ?>
+    </div>
+    <div style="text-align:right;">
+        <strong>LAUDO TÃ‰CNICO E ORDEM DE SERVIÃ‡O</strong><br>
+        OS NÂº: <strong>#<?= str_pad($os['id'], 4, '0', STR_PAD_LEFT) ?></strong><br>
+        Data de Entrada: <?= date('d/m/Y H:i', strtotime($os['data_entrada'])) ?>
+    </div>
+</div>
+
+<div class="bloco">
+    <div class="titulo-bloco">DADOS DO CLIENTE E DA MOTOCICLETA</div>
+    <strong>Cliente:</strong> <?= htmlspecialchars($os['cliente']) ?> &nbsp;|&nbsp; <strong>Telefone:</strong> <?= htmlspecialchars($os['telefone']) ?><br>
+    <strong>Modelo da Moto:</strong> <?= htmlspecialchars($os['modelo_moto']) ?><br>
+    <strong>NÃºmero do Chassi:</strong> <span style="font-size:1.15em; letter-spacing:1px;"><?= htmlspecialchars($os['chassi']) ?></span><br>
+    <strong>Quilometragem na Chegada (KM):</strong> <?= htmlspecialchars($os['km_chegada']) ?>
+</div>
+
+<div class="bloco">
+    <div class="titulo-bloco">RELATO INICIAL / SOLICITAÃ‡ÃƒO</div>
+    <?= nl2br(htmlspecialchars($os['demanda_vendedor'])) ?>
+</div>
+
+<div class="bloco">
+    <div class="titulo-bloco">LAUDO TÃ‰CNICO E SERVIÃ‡OS REALIZADOS</div>
+    <?= $os['laudo_mecanico'] ? nl2br(htmlspecialchars($os['laudo_mecanico'])) : '<em>ServiÃ§o em andamento.</em>' ?>
+    
+    <?php if($pecas->num_rows > 0): ?>
+        <p style="margin-top:15px;"><strong>PeÃ§as SubstituÃ­das:</strong></p>
+        <ul>
+            <?php while($p = $pecas->fetch_assoc()): ?>
+                <li><?= $p['quantidade'] ?>x <?= htmlspecialchars($p['nome_peca']) ?></li>
+            <?php endwhile; ?>
+        </ul>
+    <?php endif; ?>
+</div>
+
+<div class="total">
+    Valor Total do ServiÃ§o: <?= formatarRS($os['valor_servico']) ?>
+</div>
+
+<p style="margin-top:50px; text-align:center; font-size:0.85em; color:#555;">
+    ___________________________________________________________<br>
+    <?= htmlspecialchars($cfg['nome_oficina']) ?> â€” Assinatura do ResponsÃ¡vel
+</p>
+
+</body>
+</html>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\login.php ===
+<?php
+include 'conexao.php';
+$erro = "";
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $usuario = $_POST['usuario'] ?? '';
+    $senha = $_POST['senha'] ?? '';
+
+    if ($usuario === 'admin' && $senha === '1234') {
+        $_SESSION['perfil'] = 'oficina';
+        header("Location: index.php");
+        exit;
+    } elseif ($usuario === 'casadepecas' && $senha === '1234') {
+        $_SESSION['perfil'] = 'casadepecas';
+        header("Location: index.php?aba=estoque");
+        exit;
+    } else {
+        $erro = "Credenciais invÃ¡lidas.";
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>SISTEMA G3 â€” Acesso</title>
+    <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="login-body">
+    <div class="login-box">
+        <div class="marca-g3" style="justify-content:center; color:#16171a; margin-bottom:10px;">
+            <span class="emblema">G3</span>
+            <span>SISTEMA G3</span>
+        </div>
+        <p style="color:#6b7280; font-size:0.9em; margin-bottom:20px;">Controle de ServiÃ§os, Montagens e Estoque</p>
+        <?php if($erro): ?><div class="alerta-erro"><?= $erro ?></div><?php endif; ?>
+        <form method="POST">
+            <input type="text" name="usuario" placeholder="UsuÃ¡rio" required>
+            <input type="password" name="senha" placeholder="Senha" required>
+            <button type="submit" class="btn-shineray" style="width:100%; margin-top:8px;">ENTRAR</button>
+        </form>
+    </div>
+</body>
+</html>
+=== ARQUIVO: C:\laragon\www\sistema-oficina\logout.php ===
+<?php
+session_start();
+session_destroy();
+header("Location: login.php");
+?>
