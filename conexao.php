@@ -14,8 +14,10 @@ $db_port = (int)(getenv('DB_PORT') ?: 3306);
 $conn = mysqli_init();
 if ($db_host !== "127.0.0.1" && $db_host !== "localhost") {
     $conn->ssl_set(NULL, NULL, NULL, NULL, NULL);
+    $conn->real_connect($db_host, $db_user, $db_pass, $db_name, $db_port, NULL, MYSQLI_CLIENT_SSL);
+} else {
+    $conn->real_connect($db_host, $db_user, $db_pass, $db_name, $db_port);
 }
-$conn->real_connect($db_host, $db_user, $db_pass, $db_name, $db_port);
 
 if ($conn->connect_error) { die("Erro na conexão: " . $conn->connect_error); }
 $conn->set_charset("utf8mb4");
