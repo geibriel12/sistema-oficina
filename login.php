@@ -85,11 +85,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SISTEMA G3 — Acesso</title>
     <link rel="stylesheet" href="estilo.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#d90429">
+    <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body class="login-body">
     <div class="login-box">
+        <img src="/icon-192.png" alt="Logo G3" style="width:72px; height:72px; border-radius:14px; margin-bottom:10px; box-shadow:0 4px 10px rgba(0,0,0,0.2);">
         <div class="marca-g3" style="justify-content:center; color:#16171a; margin-bottom:10px;">
             <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
@@ -123,6 +128,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
                 <a href="?modo=cadastro" style="color:#d90429; font-size:0.9em; text-decoration:none; font-weight:700;">Fazer cadastro</a>
             </div>
         <?php endif; ?>
+
+        <button type="button" id="btnInstalarApp" style="display:none; width:100%; margin-top:18px; background:#16171a; color:#fff; border:1px solid #d90429;">
+            📲 Instalar Aplicativo
+        </button>
     </div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js');
+  }
+
+  let deferredPrompt;
+  const btnInstalar = document.getElementById('btnInstalarApp');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    btnInstalar.style.display = 'inline-block';
+  });
+
+  btnInstalar.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      btnInstalar.style.display = 'none';
+    }
+    deferredPrompt = null;
+  });
+</script>
 </body>
 </html>
