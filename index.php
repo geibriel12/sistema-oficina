@@ -23,16 +23,21 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SISTEMA G3</title>
     <link rel="stylesheet" href="estilo.css">
+
+    <!-- Configurações PWA (Android e iPhone) -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#d90429">
     <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 
 <aside class="sidebar">
     <div class="sidebar-topo">
         <div class="marca-g3">
-            <img src="/icon-192.png" alt="G3" style="width:34px; height:34px; border-radius:6px;">
+            <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
         </div>
     </div>
@@ -51,12 +56,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         <a href="?aba=estoque" class="menu-link ativo">Estoque Disponível</a>
     <?php endif; ?>
 
-    <div style="margin-top:auto;">
-        <button type="button" id="btnInstalarSidebar" class="menu-link" style="display:none; width:100%; background:#24262b; color:#fff; border:1px solid #d90429; margin-bottom:8px; text-align:left;">
-            📲 Instalar App
-        </button>
-        <a href="logout.php" class="menu-link" style="color:#f87171;">Encerrar Sessão</a>
-    </div>
+    <a href="logout.php" class="menu-link" style="margin-top:auto; color:#f87171;">Encerrar Sessão</a>
 </aside>
 
 <main class="conteudo">
@@ -74,29 +74,20 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
 </main>
 
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js');
-  }
-
-  let deferredPrompt;
-  const btnInstalar = document.getElementById('btnInstalarSidebar');
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    btnInstalar.style.display = 'flex';
-  });
-
-  btnInstalar.addEventListener('click', async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      btnInstalar.style.display = 'none';
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js');
     }
-    deferredPrompt = null;
-  });
+    // Mantém todas as abas internas abrindo dentro do app no iPhone
+    if (("standalone" in window.navigator) && window.navigator.standalone) {
+        document.addEventListener("click", function(e) {
+            const a = e.target.closest("a");
+            if (a && a.href && a.target !== "_blank" && a.origin === location.origin) {
+                e.preventDefault();
+                location.href = a.href;
+            }
+        });
+    }
 </script>
+
 </body>
 </html>
- 

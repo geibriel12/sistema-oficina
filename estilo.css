@@ -12,14 +12,14 @@ body { margin: 0; background: #f4f5f7; color: #1c1e21; display: flex; min-height
 }
 
 /* Tela de Login */
-.login-body { justify-content: center; align-items: center; background: #121316; }
+.login-body { justify-content: center; align-items: center; background: #121316; padding: 16px; }
 .login-box {
-    background: #fff; padding: 40px 35px; border-radius: 6px; width: 380px;
+    background: #fff; padding: 36px 28px; border-radius: 8px; width: 100%; max-width: 380px;
     text-align: center; border-top: 5px solid #d90429; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
 }
 .login-box input {
-    width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #d1d5db;
-    border-radius: 4px; font-size: 0.95em;
+    width: 100%; padding: 13px; margin: 8px 0; border: 1px solid #d1d5db;
+    border-radius: 6px; font-size: 16px;
 }
 .alerta-erro { background: #d90429; color: #fff; padding: 10px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9em; }
 
@@ -42,10 +42,11 @@ body { margin: 0; background: #f4f5f7; color: #1c1e21; display: flex; min-height
 .menu-link.ativo { background: #d90429; color: #fff; font-weight: 600; }
 
 /* Área Principal */
-.conteudo { flex: 1; padding: 28px; overflow-y: auto; }
+.conteudo { flex: 1; padding: 28px; overflow-y: auto; width: 100%; }
 .card {
     background: #fff; padding: 24px; border-radius: 6px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 22px; border-top: 3px solid #d90429;
+    overflow-x: auto;
 }
 .card h2, .card h3 { margin-top: 0; color: #16171a; font-weight: 700; letter-spacing: -0.3px; }
 
@@ -53,16 +54,16 @@ body { margin: 0; background: #f4f5f7; color: #1c1e21; display: flex; min-height
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 
 input, textarea, select {
-    width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
-    border-radius: 4px; margin-bottom: 14px; font-size: 0.94em; background: #fff;
+    width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1;
+    border-radius: 4px; margin-bottom: 14px; font-size: 16px; background: #fff;
 }
 input:focus, textarea:focus, select:focus { outline: none; border-color: #d90429; }
 label { font-weight: 600; font-size: 0.85em; display: block; margin-bottom: 5px; color: #374151; }
 
 /* Botões Corporativos */
 button, .btn {
-    border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600;
-    cursor: pointer; text-decoration: none; display: inline-block; font-size: 0.9em; transition: 0.15s;
+    border: none; padding: 11px 18px; border-radius: 4px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-block; font-size: 0.92em; transition: 0.15s;
 }
 .btn-shineray, .btn-azul { background: #d90429; color: #fff; }
 .btn-shineray:hover, .btn-azul:hover { background: #b00321; }
@@ -78,3 +79,55 @@ button, .btn {
 table { width: 100%; border-collapse: collapse; margin-top: 12px; }
 th, td { padding: 12px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.91em; }
 th { background: #f8fafc; color: #475569; font-weight: 700; text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.5px; }
+
+/* =========================================
+   ADAPTAÇÃO PADRÃO PARA CELULAR (MOBILE)
+   ========================================= */
+@media (max-width: 768px) {
+    body:not(.login-body) {
+        flex-direction: column;
+    }
+    .sidebar {
+        width: 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 12px;
+        border-right: none;
+        border-bottom: 3px solid #d90429;
+        gap: 6px;
+    }
+    .sidebar-topo {
+        width: 100%;
+        border-bottom: 1px solid #2a2c32;
+        padding-bottom: 10px;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: center;
+    }
+    .menu-titulo {
+        display: none;
+    }
+    .menu-link {
+        padding: 8px 11px;
+        font-size: 0.84em;
+        margin-bottom: 0;
+        background: #24262b;
+    }
+    .conteudo {
+        padding: 14px;
+    }
+    .card {
+        padding: 16px;
+        margin-bottom: 16px;
+    }
+    .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    th, td {
+        padding: 9px 8px;
+        font-size: 0.85em;
+        white-space: nowrap;
+    }
+}

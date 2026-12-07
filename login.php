@@ -1,4 +1,4 @@
-<?php
+ <?php
 include 'conexao.php';
 
 // Cria a tabela de usuários automaticamente se não existir
@@ -86,15 +86,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SISTEMA G3 — Acesso</title>
+    <title>SISTEMA G3</title>
     <link rel="stylesheet" href="estilo.css">
+
+    <!-- Configurações PWA (Android e iPhone) -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#d90429">
     <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body class="login-body">
     <div class="login-box">
-        <img src="/icon-192.png" alt="Logo G3" style="width:72px; height:72px; border-radius:14px; margin-bottom:10px; box-shadow:0 4px 10px rgba(0,0,0,0.2);">
+        <div style="text-align:center; margin-bottom:14px;">
+            <img src="/icon-192.png" alt="Logo IG3" style="width:90px; height:90px; border-radius:16px; object-fit:cover;">
+        </div>
         <div class="marca-g3" style="justify-content:center; color:#16171a; margin-bottom:10px;">
             <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
@@ -128,35 +135,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
                 <a href="?modo=cadastro" style="color:#d90429; font-size:0.9em; text-decoration:none; font-weight:700;">Fazer cadastro</a>
             </div>
         <?php endif; ?>
-
-        <button type="button" id="btnInstalarApp" style="display:none; width:100%; margin-top:18px; background:#16171a; color:#fff; border:1px solid #d90429;">
-            📲 Instalar Aplicativo
-        </button>
     </div>
 
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js');
-  }
-
-  let deferredPrompt;
-  const btnInstalar = document.getElementById('btnInstalarApp');
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    btnInstalar.style.display = 'inline-block';
-  });
-
-  btnInstalar.addEventListener('click', async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      btnInstalar.style.display = 'none';
-    }
-    deferredPrompt = null;
-  });
-</script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js');
+        }
+        // Mantém links internos dentro do app no iPhone sem abrir o Safari
+        if (("standalone" in window.navigator) && window.navigator.standalone) {
+            document.addEventListener("click", function(e) {
+                const a = e.target.closest("a");
+                if (a && a.href && a.target !== "_blank" && a.origin === location.origin) {
+                    e.preventDefault();
+                    location.href = a.href;
+                }
+            });
+        }
+    </script>
 </body>
 </html>
