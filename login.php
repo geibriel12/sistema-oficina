@@ -1,4 +1,4 @@
- <?php
+<?php
 include 'conexao.php';
 
 // Cria a tabela de usuários automaticamente se não existir
@@ -89,19 +89,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
     <title>SISTEMA G3</title>
     <link rel="stylesheet" href="estilo.css">
 
-    <!-- Configurações PWA (Android e iPhone) -->
+    <!-- Ícone e Nome do App no iPhone e Android -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#d90429">
-    <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-192.png">
     <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body class="login-body">
     <div class="login-box">
-        <div style="text-align:center; margin-bottom:14px;">
-            <img src="/icon-192.png" alt="Logo IG3" style="width:90px; height:90px; border-radius:16px; object-fit:cover;">
-        </div>
         <div class="marca-g3" style="justify-content:center; color:#16171a; margin-bottom:10px;">
             <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
@@ -141,7 +138,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js');
         }
-        // Mantém links internos dentro do app no iPhone sem abrir o Safari
         if (("standalone" in window.navigator) && window.navigator.standalone) {
             document.addEventListener("click", function(e) {
                 const a = e.target.closest("a");
