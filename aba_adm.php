@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
     $msg = "Produto/Peça lançado no estoque com custo unitário de " . formatarRS($val) . ".";
 }
 
-// Editar produto já lançado no estoque (valor unitário e/ou quantidade)
+// Editar produto já lançado no estoque
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_peca_adm'])) {
     $idPeca = (int)$_POST['peca_id'];
     $novaQtd = (int)$_POST['quantidade'];
@@ -188,28 +188,44 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>Código</th><th>Produto / Peça</th><th>Qtd. Disponível</th><th>Valor Compra (Custo R$)</th><th>Total em Estoque</th><th>Ações</th></tr>
+                <tr><th>Código</th><th>Produto / Peça</th><th>Qtd. Disponível</th><th>Valor Compra (Custo)</th><th>Total em Estoque</th><th>Ações</th></tr>
             </thead>
             <tbody>
-                <?php while($p = $pecasLista->fetch_assoc()): ?>
+                <?php 
+                $editandoId = isset($_GET['editar_peca']) ? (int)$_GET['editar_peca'] : 0;
+                while($p = $pecasLista->fetch_assoc()): 
+                    $emEdicao = ($editandoId === (int)$p['id']);
+                ?>
                 <tr>
+                    <?php if ($emEdicao): ?>
                     <form method="POST">
                         <input type="hidden" name="editar_peca_adm" value="1">
                         <input type="hidden" name="peca_id" value="<?= $p['id'] ?>">
                         <td><?= htmlspecialchars($p['codigo']) ?></td>
                         <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
                         <td>
-                            <input type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" style="width:80px; margin-bottom:0; padding:6px;">
+                            <input type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" style="width:75px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
                         </td>
                         <td>
-                            <input type="number" step="0.01" name="valor_unitario" value="<?= number_format((float)$p['valor_unitario'], 2, '.', '') ?>" style="width:110px; margin-bottom:0; padding:6px;">
+                            <input type="number" step="0.01" name="valor_unitario" value="<?= number_format((float)$p['valor_unitario'], 2, '.', '') ?>" style="width:95px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
                         </td>
                         <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
                         <td style="white-space:nowrap;">
-                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
-                            <a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Remover este item?')">Excluir</a>
+                            <button type="submit" class="btn btn-verde" style="padding:3px 7px; font-size:0.72em;">Salvar</button>
+                            <a href="?aba=adm" class="btn" style="background:#e5e7eb; color:#111; padding:3px 7px; font-size:0.72em;">Cancelar</a>
                         </td>
                     </form>
+                    <?php else: ?>
+                        <td><?= htmlspecialchars($p['codigo']) ?></td>
+                        <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
+                        <td><?= $p['quantidade'] ?> un.</td>
+                        <td><?= formatarRS($p['valor_unitario']) ?></td>
+                        <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
+                        <td style="white-space:nowrap;">
+                            <a href="?aba=adm&editar_peca=<?= $p['id'] ?>" class="btn" style="background:#374151; color:#fff; padding:2px 6px; font-size:0.68em; border-radius:3px;">Editar</a>
+                            <a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Remover este item?')">Excluir</a>
+                        </td>
+                    <?php endif; ?>
                 </tr>
                 <?php endwhile; ?>
             </tbody>
