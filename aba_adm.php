@@ -49,6 +49,13 @@ if (isset($_GET['remover_peca'])) {
     $msg = "Item removido do estoque.";
 }
 
+if (isset($_GET['remover_servico'])) {
+    $idServ = (int)$_GET['remover_servico'];
+    $conn->query("DELETE FROM os_pecas_usadas WHERE os_id = " . $idServ);
+    $conn->query("DELETE FROM ordens_servico WHERE id = " . $idServ);
+    $msg = "Ordem de serviço excluída com sucesso.";
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_logo'])) {
     if (!empty($_FILES['logo']['tmp_name'])) {
         $tipoLogo = $_FILES['logo']['type'] ?: 'image/png';
@@ -102,7 +109,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
 
 <?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:18px; display:block;"><?= $msg ?></div><?php endif; ?>
 
-<!-- RESUMOS FINANCEIROS SEPARADOS (SEM GRÁFICOS) -->
+<!-- RESUMOS FINANCEIROS SEPARADOS -->
 <div class="grid-2">
     <div class="card">
         <h3>🔧 Resumo Financeiro — Serviços Oficina</h3>
@@ -222,7 +229,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>Data</th><th>Cliente / Moto</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th></tr>
+                <tr><th>Data</th><th>Cliente / Moto</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th><th>Ação</th></tr>
             </thead>
             <tbody>
                 <?php while($s = $servicosLista->fetch_assoc()): 
@@ -242,6 +249,9 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
                         <?php if(!empty($s['tem_gasto'])): ?>
                             <a href="ver_anexo.php?id=<?= $s['id'] ?>&tipo=gasto" target="_blank" class="btn btn-laranja" style="padding:4px 8px; font-size:0.8em;">Nota Gasto</a>
                         <?php endif; ?>
+                    </td>
+                    <td>
+                        <a href="?aba=adm&remover_servico=<?= $s['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Tem certeza que deseja excluir esta ordem de serviço?')">Excluir</a>
                     </td>
                 </tr>
                 <?php endwhile; ?>
