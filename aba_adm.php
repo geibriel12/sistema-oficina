@@ -334,31 +334,3 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
     </div>
 </div>
 
-<!-- LOGOMARCA PARA O LAUDO PDF -->
-<div class="card" style="border-top: 4px solid #4b5563;">
-    <h3>🖼️ Logomarca (Laudo PDF)</h3>
-    <form method="POST" enctype="multipart/form-data" class="grid-2">
-        <input type="hidden" name="salvar_logo" value="1">
-        <div>
-            <label>Arquivo da Logomarca (PNG ou JPG)</label>
-            <input type="file" name="logo" accept="image/*" required>
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-            <button type="submit" class="btn-verde">Salvar Logomarca</button>
-        </div>
-    </form>
-</div>
-
-<script>
-function alternarSecao(id, botao) {
-    const el = document.getElementById(id);
-    if (el.style.display === 'none' || el.style.display === '') {
-        el.style.display = 'block';
-        botao.textContent = 'Ocultar';
-    } else {
-        el.style.display = 'none';
-        botao.textContent = 'Visualizar';
-    }
-}
-</script>
-
