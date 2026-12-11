@@ -1,8 +1,12 @@
 <?php
+// Garante que as colunas suportem arquivos grandes sem truncar
+$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_gasto LONGTEXT");
+$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT");
+
 $msg = "";
 $erro = "";
 
-// 1. Utilizar peça do estoque da loja (apenas dá baixa no estoque e registra o custo interno do estoque)
+// 1. Utilizar peça do estoque da loja (opcional)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
     $os_id   = (int)$_POST['os_id'];
     $peca_id = (int)$_POST['peca_id'];
@@ -35,16 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
     }
 }
 
-// 2. Salvar Ficha Técnica (Laudo, Valor das Peças compradas fora, Valor da Mão de Obra, Fotos/Comprovantes e Status)
+// 2. Salvar Ficha Técnica (Laudo, Valor Peças Fora, Mão de Obra e Comprovantes)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
-    $os_id           = (int)$_POST['os_id'];
-    $laudo           = $_POST['laudo_mecanico'] ?? '';
-    $valorPecasFora  = (float)str_replace(',', '.', $_POST['valor_pecas_fora'] ?? '0');
-    $valorMaoObra    = (float)str_replace(',', '.', $_POST['valor_mao_obra'] ?? '0');
-    $status          = $_POST['status'] ?? 'Na Fila';
+    $os_id          = (int)$_POST['os_id'];
+    $laudo          = $_POST['laudo_mecanico'] ?? '';
+    $valorPecasFora = (float)str_replace(',', '.', $_POST['valor_pecas_fora'] ?? '0');
+    $valorMaoObra   = (float)str_replace(',', '.', $_POST['valor_mao_obra'] ?? '0');
+    $status         = $_POST['status'] ?? 'Na Fila';
 
-    // Mantém os anexos já salvos caso nenhum novo arquivo/foto seja enviado agora
-    $stmtAtual = $conn->prepare("SELECT comprovante_gasto, comprovante_pagamento, custo_pecas_estoque FROM ordens_servico WHERE id = ?");
+    $stmtAtual = $conn->prepare("SELECT comprovante_gasto, comprovante_pagamento FROM ordens_servico WHERE id = ?");
     $stmtAtual->bind_param("i", $os_id);
     $stmtAtual->execute();
     $atual = $stmtAtual->get_result()->fetch_assoc();
@@ -52,31 +55,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
     $pathGasto = $atual['comprovante_gasto'] ?? '';
     $pathPagto = $atual['comprovante_pagamento'] ?? '';
 
-    if (!empty($_FILES['foto_gasto']['tmp_name']) && $_FILES['foto_gasto']['error'] === UPLOAD_ERR_OK) {
-        $tipo = $_FILES['foto_gasto']['type'] ?: 'image/jpeg';
-        $dados = base64_encode(file_get_contents($_FILES['foto_gasto']['tmp_name']));
-        $pathGasto = "data:$tipo;base64,$dados";
+    // Verifica erro de upload se o usuário selecionou arquivo
+    if (isset($_FILES['foto_gasto']) && $_FILES['foto_gasto']['error'] !== UPLOAD_ERR_NO_FILE) {
+        if ($_FILES['foto_gasto']['error'] === UPLOAD_ERR_OK && !empty($_FILES['foto_gasto']['tmp_name'])) {
+            $tipo = $_FILES['foto_gasto']['type'] ?: 'image/jpeg';
+            $dados = base64_encode(file_get_contents($_FILES['foto_gasto']['tmp_name']));
+            $pathGasto = "data:$tipo;base64,$dados";
+        } else {
+            $erro .= "Falha ao enviar Nota de Gasto (Código erro PHP: " . $_FILES['foto_gasto']['error'] . "). ";
+        }
     }
 
-    if (!empty($_FILES['foto_pagamento']['tmp_name']) && $_FILES['foto_pagamento']['error'] === UPLOAD_ERR_OK) {
-        $tipo2 = $_FILES['foto_pagamento']['type'] ?: 'image/jpeg';
-        $dados2 = base64_encode(file_get_contents($_FILES['foto_pagamento']['tmp_name']));
-        $pathPagto = "data:$tipo2;base64,$dados2";
+    if (isset($_FILES['foto_pagamento']) && $_FILES['foto_pagamento']['error'] !== UPLOAD_ERR_NO_FILE) {
+        if ($_FILES['foto_pagamento']['error'] === UPLOAD_ERR_OK && !empty($_FILES['foto_pagamento']['tmp_name'])) {
+            $tipo2 = $_FILES['foto_pagamento']['type'] ?: 'image/jpeg';
+            $dados2 = base64_encode(file_get_contents($_FILES['foto_pagamento']['tmp_name']));
+            $pathPagto = "data:$tipo2;base64,$dados2";
+        } else {
+            $erro .= "Falha ao enviar Comprovante de Pagamento (Código erro PHP: " . $_FILES['foto_pagamento']['error'] . "). ";
+        }
     }
 
-    // Valor Total do Serviço = Peças (compradas fora) + Mão de Obra
     $valorTotalServico = $valorPecasFora + $valorMaoObra;
-
-    // Salva valor_pecas_fora em 'gasto_excedente' e o valor_mao_obra em 'desc_gasto_excedente' para manter 100% persistente ao reabrir
     $maoObraStr = number_format($valorMaoObra, 2, '.', '');
 
     $stmt = $conn->prepare("UPDATE ordens_servico SET laudo_mecanico=?, gasto_excedente=?, desc_gasto_excedente=?, valor_servico=?, comprovante_gasto=?, comprovante_pagamento=?, status=? WHERE id=?");
     $stmt->bind_param("sdsdsssi", $laudo, $valorPecasFora, $maoObraStr, $valorTotalServico, $pathGasto, $pathPagto, $status, $os_id);
 
     if ($stmt->execute()) {
-        $msg = "Ficha da moto, valores e comprovantes salvos com sucesso!";
+        if (empty($erro)) {
+            $msg = "Ficha da moto, valores e comprovantes salvos com sucesso no banco!";
+        }
     } else {
-        $erro = "Erro ao salvar: " . $conn->error;
+        $erro .= "Erro ao gravar no banco: " . $stmt->error;
     }
 }
 
@@ -174,7 +185,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
         <?php endif; ?>
     </div>
 
-    <form method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" enctype="multipart/form-data">
+    <form id="formLaudo" method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" enctype="multipart/form-data">
         <input type="hidden" name="salvar_laudo" value="1">
         <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
 
@@ -192,7 +203,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
             </div>
             <div>
                 <label>📸 Nota / Comprovante das Peças (Câmera ou Arquivo)</label>
-                <input type="file" name="foto_gasto" accept="image/*,.pdf">
+                <input type="file" id="inputGasto" name="foto_gasto" accept="image/*,.pdf" onchange="otimizarImagem(this)">
                 <?php if(!empty($selecionada['tem_gasto'])): ?>
                     <div style="margin-top:4px;">
                         <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=gasto" target="_blank" style="font-size:0.85em; color:#d90429; font-weight:bold;">✅ Nota Salva (Clique para ver)</a>
@@ -204,7 +215,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
         <div class="grid-2">
             <div>
                 <label>💳 Comprovante de Pagamento do Cliente (Câmera ou Arquivo)</label>
-                <input type="file" name="foto_pagamento" accept="image/*,.pdf">
+                <input type="file" id="inputPagto" name="foto_pagamento" accept="image/*,.pdf" onchange="otimizarImagem(this)">
                 <?php if(!empty($selecionada['tem_pagto'])): ?>
                     <div style="margin-top:4px;">
                         <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=pagto" target="_blank" style="font-size:0.85em; color:#198754; font-weight:bold;">✅ Comprovante Salvo (Clique para ver)</a>
@@ -220,8 +231,48 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
             </div>
         </div>
 
-        <button type="submit" class="btn-verde">💾 Salvar Laudo e Atualizar Balanço</button>
+        <button type="submit" id="btnSalvarLaudo" class="btn-verde">💾 Salvar Laudo e Atualizar Balanço</button>
         <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">📄 Emitir Laudo PDF para Cliente</a>
     </form>
 </div>
+
+<script>
+// Redimensiona e comprime fotos tiradas pela câmera do celular antes de enviar
+function otimizarImagem(input) {
+    const file = input.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const maxLado = 1280;
+            let w = img.width;
+            let h = img.height;
+
+            if (w > maxLado || h > maxLado) {
+                if (w > h) { h = Math.round(h * maxLado / w); w = maxLado; }
+                else { w = Math.round(w * maxLado / h); h = maxLado; }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            canvas.toBlob(function(blob) {
+                if (blob) {
+                    const novoArquivo = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
+                    const dt = new DataTransfer();
+                    dt.items.add(novoArquivo);
+                    input.files = dt.files;
+                }
+            }, 'image/jpeg', 0.78);
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+</script>
 <?php endif; ?>
