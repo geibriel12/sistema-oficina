@@ -13,7 +13,7 @@ $conn = mysqli_init();
 
 if ($host !== '127.0.0.1' && $host !== 'localhost') {
     mysqli_ssl_set($conn, NULL, NULL, NULL, NULL, NULL);
-    $conectado = @mysqli_real_connect($conn, $host, $user, $pass, $db, $port, NULL, MYSQLI_CLIENT_SSL);
+    $conectado = @mysqli_real_connect($conn, 'p:' . $host, $user, $pass, $db, $port, NULL, MYSQLI_CLIENT_SSL);
 } else {
     $conectado = @mysqli_real_connect($conn, $host, $user, $pass, $db, $port);
 }
@@ -44,9 +44,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS ordens_servico (
     mes_referencia VARCHAR(7),
     data_entrada DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
-
-$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_gasto LONGTEXT");
-$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT");
 
 // 2. Estoque Casa de Peças / Produtos
 $conn->query("CREATE TABLE IF NOT EXISTS estoque_pecas (
@@ -127,7 +124,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS config_oficina (
     nome_oficina VARCHAR(150),
     logo_path LONGTEXT
 )");
-$conn->query("ALTER TABLE config_oficina MODIFY logo_path LONGTEXT");
 $conn->query("INSERT IGNORE INTO config_oficina (id, nome_oficina, logo_path) VALUES (1, 'SISTEMA G3', '')");
 
 // 9. Vendas de Produtos (Loja / Mercado Livre)
