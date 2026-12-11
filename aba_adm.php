@@ -228,10 +228,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
                                     <input type="hidden" name="editar_peca_adm" value="1">
                                     <input type="hidden" name="peca_id" value="<?= $p['id'] ?>">
                                 </form>
-                                <?= htmlspecialchars($p['codigo']) ?>
-                            </td>
-                            <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
-                            <td>
+                              <td><strong><?= htmlspecialchars($s['cliente']) ?></strong><br><small><?= htmlspecialchars($s['modelo_moto']) ?> — Placa: <?= htmlspecialchars($s['chassi']) ?></small></td>
                                 <input form="<?= $formId ?>" type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" required style="width:75px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
                             </td>
                             <td>
