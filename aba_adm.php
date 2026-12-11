@@ -32,6 +32,7 @@ endif;
 // --- AÇÕES DENTRO DO ADM ---
 $msg = "";
 
+// Lançar novo produto/peça no estoque
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
     $cod = trim($_POST['codigo']);
     $nome = trim($_POST['nome_peca']);
@@ -42,6 +43,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
     $stmt->bind_param("ssid", $cod, $nome, $qtd, $val);
     $stmt->execute();
     $msg = "Produto/Peça lançado no estoque com custo unitário de " . formatarRS($val) . ".";
+}
+
+// Editar produto já lançado no estoque (valor unitário e/ou quantidade)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_peca_adm'])) {
+    $idPeca = (int)$_POST['peca_id'];
+    $novaQtd = (int)$_POST['quantidade'];
+    $novoVal = (float)$_POST['valor_unitario'];
+
+    $stmt = $conn->prepare("UPDATE estoque_pecas SET quantidade = ?, valor_unitario = ? WHERE id = ?");
+    $stmt->bind_param("idi", $novaQtd, $novoVal, $idPeca);
+    $stmt->execute();
+    $msg = "Estoque e valor unitário atualizados com sucesso!";
 }
 
 if (isset($_GET['remover_peca'])) {
@@ -146,7 +159,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
         </div>
     </div>
 </div>
-<!-- LANÇAR PEÇAS / PRODUTOS NO ESTOQUE -->
+<!-- LANÇAR E EDITAR PEÇAS / PRODUTOS NO ESTOQUE -->
 <div class="card">
     <h3>Lançar Peças / Produtos no Estoque</h3>
     <form method="POST" class="grid-3">
@@ -175,17 +188,28 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>Código</th><th>Produto / Peça</th><th>Qtd. Disponível</th><th>Valor Compra (Custo)</th><th>Total em Estoque</th><th>Ação</th></tr>
+                <tr><th>Código</th><th>Produto / Peça</th><th>Qtd. Disponível</th><th>Valor Compra (Custo R$)</th><th>Total em Estoque</th><th>Ações</th></tr>
             </thead>
             <tbody>
                 <?php while($p = $pecasLista->fetch_assoc()): ?>
                 <tr>
-                    <td><?= htmlspecialchars($p['codigo']) ?></td>
-                    <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
-                    <td><?= $p['quantidade'] ?> un.</td>
-                    <td><?= formatarRS($p['valor_unitario']) ?></td>
-                    <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
-                    <td><a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Remover este item?')">Excluir</a></td>
+                    <form method="POST">
+                        <input type="hidden" name="editar_peca_adm" value="1">
+                        <input type="hidden" name="peca_id" value="<?= $p['id'] ?>">
+                        <td><?= htmlspecialchars($p['codigo']) ?></td>
+                        <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
+                        <td>
+                            <input type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" style="width:80px; margin-bottom:0; padding:6px;">
+                        </td>
+                        <td>
+                            <input type="number" step="0.01" name="valor_unitario" value="<?= number_format((float)$p['valor_unitario'], 2, '.', '') ?>" style="width:110px; margin-bottom:0; padding:6px;">
+                        </td>
+                        <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
+                        <td style="white-space:nowrap;">
+                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
+                            <a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Remover este item?')">Excluir</a>
+                        </td>
+                    </form>
                 </tr>
                 <?php endwhile; ?>
             </tbody>
@@ -258,5 +282,20 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             </tbody>
         </table>
     </div>
+</div>
+
+<!-- LOGOMARCA PARA O LAUDO PDF -->
+<div class="card">
+    <h3>Logomarca (Laudo PDF)</h3>
+    <form method="POST" enctype="multipart/form-data" class="grid-2">
+        <input type="hidden" name="salvar_logo" value="1">
+        <div>
+            <label>Arquivo da Logomarca (PNG ou JPG)</label>
+            <input type="file" name="logo" accept="image/*" required>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn-verde">Salvar Logomarca</button>
+        </div>
+    </form>
 </div>
 
