@@ -1,25 +1,27 @@
 <?php
-session_start();
-
-foreach (['uploads/comprovantes_gastos', 'uploads/comprovantes_clientes'] as $pasta) {
-    if (!is_dir($pasta)) mkdir($pasta, 0775, true);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
-$db_host = getenv('DB_HOST') ?: "127.0.0.1";
-$db_user = getenv('DB_USER') ?: "root";
-$db_pass = getenv('DB_PASS') ?: "";
-$db_name = getenv('DB_NAME') ?: "oficina";
-$db_port = (int)(getenv('DB_PORT') ?: 3306);
+$host = getenv('DB_HOST') ?: '127.0.0.1';
+$user = getenv('DB_USER') ?: 'root';
+$pass = getenv('DB_PASS') ?: '';
+$db   = getenv('DB_NAME') ?: 'oficina';
+$port = getenv('DB_PORT') ? (int)getenv('DB_PORT') : 3306;
 
 $conn = mysqli_init();
-if ($db_host !== "127.0.0.1" && $db_host !== "localhost") {
-    $conn->ssl_set(NULL, NULL, NULL, NULL, NULL);
-    $conn->real_connect($db_host, $db_user, $db_pass, $db_name, $db_port, NULL, MYSQLI_CLIENT_SSL);
+
+if ($host !== '127.0.0.1' && $host !== 'localhost') {
+    mysqli_ssl_set($conn, NULL, NULL, NULL, NULL, NULL);
+    $conectado = @mysqli_real_connect($conn, $host, $user, $pass, $db, $port, NULL, MYSQLI_CLIENT_SSL);
 } else {
-    $conn->real_connect($db_host, $db_user, $db_pass, $db_name, $db_port);
+    $conectado = @mysqli_real_connect($conn, $host, $user, $pass, $db, $port);
 }
 
-if ($conn->connect_error) { die("Erro na conexão: " . $conn->connect_error); }
+if (!$conectado) {
+    die("Erro na conexão com o banco: " . mysqli_connect_error());
+}
+
 $conn->set_charset("utf8mb4");
 
 // 1. Ordens de Serviço / Fila Oficina
@@ -36,14 +38,17 @@ $conn->query("CREATE TABLE IF NOT EXISTS ordens_servico (
     custo_pecas_estoque DECIMAL(10,2) DEFAULT 0,
     gasto_excedente DECIMAL(10,2) DEFAULT 0,
     desc_gasto_excedente VARCHAR(255),
-    comprovante_gasto VARCHAR(255),
-    comprovante_pagamento VARCHAR(255),
+    comprovante_gasto LONGTEXT,
+    comprovante_pagamento LONGTEXT,
     status VARCHAR(30) DEFAULT 'Na Fila',
     mes_referencia VARCHAR(7),
     data_entrada DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
-// 2. Estoque Casa de Peças
+$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_gasto LONGTEXT");
+$conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT");
+
+// 2. Estoque Casa de Peças / Produtos
 $conn->query("CREATE TABLE IF NOT EXISTS estoque_pecas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(50),
@@ -120,9 +125,30 @@ $conn->query("CREATE TABLE IF NOT EXISTS estoque_motos (
 $conn->query("CREATE TABLE IF NOT EXISTS config_oficina (
     id INT PRIMARY KEY,
     nome_oficina VARCHAR(150),
-    logo_path VARCHAR(255)
+    logo_path LONGTEXT
 )");
+$conn->query("ALTER TABLE config_oficina MODIFY logo_path LONGTEXT");
 $conn->query("INSERT IGNORE INTO config_oficina (id, nome_oficina, logo_path) VALUES (1, 'SISTEMA G3', '')");
+
+// 9. Vendas de Produtos (Loja / Mercado Livre)
+$conn->query("CREATE TABLE IF NOT EXISTS vendas_produtos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    data_venda DATE,
+    peca_id INT,
+    codigo_produto VARCHAR(50),
+    nome_produto VARCHAR(150),
+    canal_venda VARCHAR(50),
+    quantidade INT DEFAULT 1,
+    valor_custo_unit DECIMAL(10,2) DEFAULT 0,
+    valor_venda_unit DECIMAL(10,2) DEFAULT 0,
+    custo_total DECIMAL(10,2) DEFAULT 0,
+    valor_total DECIMAL(10,2) DEFAULT 0,
+    lucro DECIMAL(10,2) DEFAULT 0,
+    comprovante LONGTEXT,
+    observacao VARCHAR(255),
+    mes_referencia VARCHAR(7),
+    data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
 
 function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');

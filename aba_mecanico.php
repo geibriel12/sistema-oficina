@@ -34,24 +34,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
     $pathGasto = $atual['comprovante_gasto'];
     $pathPagto = $atual['comprovante_pagamento'];
 
-    if (!empty($_FILES['foto_gasto']['name'])) {
-        if (!is_dir('uploads/comprovantes_gastos')) mkdir('uploads/comprovantes_gastos', 0775, true);
-        $nomeArq = time() . "_gasto_" . basename($_FILES['foto_gasto']['name']);
-        $pathGasto = "uploads/comprovantes_gastos/" . $nomeArq;
-        move_uploaded_file($_FILES['foto_gasto']['tmp_name'], $pathGasto);
+    if (!empty($_FILES['foto_gasto']['tmp_name'])) {
+        $tipo = $_FILES['foto_gasto']['type'] ?: 'image/jpeg';
+        $dados = base64_encode(file_get_contents($_FILES['foto_gasto']['tmp_name']));
+        $pathGasto = "data:$tipo;base64,$dados";
     }
 
-    if (!empty($_FILES['foto_pagamento']['name'])) {
-        if (!is_dir('uploads/comprovantes_clientes')) mkdir('uploads/comprovantes_clientes', 0775, true);
-        $nomeArq2 = time() . "_pagto_" . basename($_FILES['foto_pagamento']['name']);
-        $pathPagto = "uploads/comprovantes_clientes/" . $nomeArq2;
-        move_uploaded_file($_FILES['foto_pagamento']['tmp_name'], $pathPagto);
+    if (!empty($_FILES['foto_pagamento']['tmp_name'])) {
+        $tipo2 = $_FILES['foto_pagamento']['type'] ?: 'image/jpeg';
+        $dados2 = base64_encode(file_get_contents($_FILES['foto_pagamento']['tmp_name']));
+        $pathPagto = "data:$tipo2;base64,$dados2";
     }
 
     $stmt = $conn->prepare("UPDATE ordens_servico SET laudo_mecanico=?, gasto_excedente=?, desc_gasto_excedente=?, comprovante_gasto=?, comprovante_pagamento=?, status=? WHERE id=?");
     $stmt->bind_param("sdssssi", $laudo, $gastoExt, $descExt, $pathGasto, $pathPagto, $status, $os_id);
     $stmt->execute();
-    $msg = "Ficha da moto atualizada com sucesso!";
+    $msg = "Ficha da moto e comprovantes salvos com sucesso no banco!";
 }
 
 $fila = $conn->query("SELECT * FROM ordens_servico ORDER BY FIELD(status, 'Na Fila', 'Concluído'), id ASC");
@@ -88,7 +86,9 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
             <?php endwhile; ?>
         </tbody>
     </table>
-</div><?php if ($selecionada): ?>
+</div>
+
+<?php if ($selecionada): ?>
 <div class="card" style="border-top: 4px solid #0984e3;">
     <h3>🏍️ Ficha Técnica: <?= htmlspecialchars($selecionada['modelo_moto']) ?> (Chassi: <?= htmlspecialchars($selecionada['chassi']) ?>)</h3>
     <p><strong>Cliente:</strong> <?= htmlspecialchars($selecionada['cliente']) ?> | <strong>KM Chegada:</strong> <?= htmlspecialchars($selecionada['km_chegada']) ?> | <strong>Valor Cobrado:</strong> <?= formatarRS($selecionada['valor_servico']) ?></p>
@@ -149,8 +149,11 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <input type="text" name="desc_gasto_excedente" value="<?= htmlspecialchars($selecionada['desc_gasto_excedente']) ?>" placeholder="Ex: Retífica / Parafuso especial">
             </div>
             <div>
-                <label>Anexar Comprovante do Gasto (Imagem)</label>
-                <input type="file" name="foto_gasto" accept="image/*">
+                <label>Anexar Comprovante do Gasto (Imagem/PDF)</label>
+                <input type="file" name="foto_gasto" accept="image/*,.pdf">
+                <?php if(!empty($selecionada['comprovante_gasto'])): ?>
+                    <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=gasto" target="_blank" style="font-size:0.82em; color:#d90429; font-weight:bold;">📎 Ver Nota de Gasto Salva</a>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -158,6 +161,9 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
             <div>
                 <label>💳 Anexar Comprovante de Pagamento do Cliente (Imagem/PDF)</label>
                 <input type="file" name="foto_pagamento" accept="image/*,.pdf">
+                <?php if(!empty($selecionada['comprovante_pagamento'])): ?>
+                    <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=pagto" target="_blank" style="font-size:0.82em; color:#198754; font-weight:bold;">📎 Ver Comprovante de Pagamento Salvo</a>
+                <?php endif; ?>
             </div>
             <div>
                 <label>Status do Serviço</label>
@@ -168,8 +174,8 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
             </div>
         </div>
 
-        <button type="submit" class="btn-verde">💾 Salvar</button>
-        <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">🖨️ Imprimir</a>
+        <button type="submit" class="btn-verde">💾 Salvar Laudo e Atualizar Balanço</button>
+        <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">📄 Emitir Laudo PDF para Cliente</a>
     </form>
 </div>
 <?php endif; ?>
