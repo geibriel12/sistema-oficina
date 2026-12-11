@@ -260,17 +260,3 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
     </div>
 </div>
 
-<!-- LOGOMARCA PARA O LAUDO PDF -->
-<div class="card">
-    <h3>Logomarca (Laudo PDF)</h3>
-    <form method="POST" enctype="multipart/form-data" class="grid-2">
-        <input type="hidden" name="salvar_logo" value="1">
-        <div>
-            <label>Arquivo da Logomarca (PNG ou JPG)</label>
-            <input type="file" name="logo" accept="image/*" required>
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-            <button type="submit" class="btn-verde">Salvar Logomarca</button>
-        </div>
-    </form>
-</div>
