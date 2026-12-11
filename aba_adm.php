@@ -29,43 +29,50 @@ if (empty($_SESSION['adm_liberado'])):
 return;
 endif;
 
+// --- CONTROLE DE ABERTURA DAS SEÇÕES (VIA URL - FUNCIONA NO IPHONE E PC) ---
+$verEst = !empty($_GET['ver_est']) || isset($_GET['editar_peca']) || isset($_POST['lancar_peca_adm']) || isset($_POST['editar_peca_adm']) || isset($_GET['remover_peca']);
+$verVP  = !empty($_GET['ver_vp']);
+$verOS  = !empty($_GET['ver_os']) || isset($_GET['remover_servico']);
+
+function linkAdm($est, $vp, $os, $extra = '') {
+    return "?aba=adm&ver_est=" . ($est ? 1 : 0) . "&ver_vp=" . ($vp ? 1 : 0) . "&ver_os=" . ($os ? 1 : 0) . $extra;
+}
+
 // --- AÇÕES DENTRO DO ADM ---
 $msg = "";
-$abrirEstoqueAuto = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_peca_adm'])) {
-    $cod = trim($_POST['codigo']);
+    $cod  = trim($_POST['codigo']);
     $nome = trim($_POST['nome_peca']);
-    $qtd = (int)$_POST['quantidade'];
-    $val = (float)$_POST['valor_unitario'];
+    $qtd  = (int)$_POST['quantidade'];
+    $val  = (float)str_replace(',', '.', $_POST['valor_unitario']);
 
     $stmt = $conn->prepare("INSERT INTO estoque_pecas (codigo, nome_peca, quantidade, valor_unitario) VALUES (?, ?, ?, ?)");
     $stmt->bind_param("ssid", $cod, $nome, $qtd, $val);
     $stmt->execute();
     $msg = "Produto/Peça lançado no estoque com custo unitário de " . formatarRS($val) . ".";
-    $abrirEstoqueAuto = true;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_peca_adm'])) {
-    $idPeca = (int)$_POST['peca_id'];
+    $idPeca  = (int)$_POST['peca_id'];
     $novaQtd = (int)$_POST['quantidade'];
-    $novoVal = (float)$_POST['valor_unitario'];
+    $novoVal = (float)str_replace(',', '.', $_POST['valor_unitario']);
 
     $stmt = $conn->prepare("UPDATE estoque_pecas SET quantidade = ?, valor_unitario = ? WHERE id = ?");
     $stmt->bind_param("idi", $novaQtd, $novoVal, $idPeca);
     $stmt->execute();
-    $msg = "Estoque e valor unitário atualizados com sucesso!";
-    $abrirEstoqueAuto = true;
-}
 
-if (isset($_GET['editar_peca'])) {
-    $abrirEstoqueAuto = true;
+    // Recalcula o custo total e lucro nas vendas já registradas desse produto, se houver
+    $stmtRec = $conn->prepare("UPDATE vendas_produtos SET valor_custo_unit = ?, custo_total = quantidade * ?, lucro = valor_total - (quantidade * ?) WHERE peca_id = ?");
+    $stmtRec->bind_param("dddi", $novoVal, $novoVal, $novoVal, $idPeca);
+    $stmtRec->execute();
+
+    $msg = "Estoque, valor unitário e cálculos atualizados com sucesso!";
 }
 
 if (isset($_GET['remover_peca'])) {
     $conn->query("DELETE FROM estoque_pecas WHERE id = " . (int)$_GET['remover_peca']);
     $msg = "Item removido do estoque.";
-    $abrirEstoqueAuto = true;
 }
 
 if (isset($_GET['remover_servico'])) {
@@ -94,8 +101,8 @@ $qFin = $conn->query("SELECT
     COALESCE(SUM(custo_pecas_estoque + gasto_excedente), 0) AS despesas
     FROM ordens_servico")->fetch_assoc();
 
-$faturamento = (float)($qFin['faturamento'] ?? 0);
-$despesas = (float)($qFin['despesas'] ?? 0);
+$faturamento  = (float)($qFin['faturamento'] ?? 0);
+$despesas     = (float)($qFin['despesas'] ?? 0);
 $lucroLiquido = $faturamento - $despesas;
 
 // 2. Cálculos Financeiros Separados — VENDA DE PRODUTOS
@@ -172,13 +179,14 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             <h3 style="margin:0; color:#92400e;">📦 Lançar Peças / Produtos no Estoque</h3>
             <small style="color:#78350f;">Cadastro de novos itens, valores de custo e edição de estoque</small>
         </div>
-        <button type="button" onclick="alternarSecao('secaoEstoque', this)" class="btn" style="background:#f59e0b; color:#fff; font-weight:700;">
-            <?= $abrirEstoqueAuto ? 'Ocultar' : 'Visualizar' ?>
-        </button>
+        <a href="<?= linkAdm(!$verEst, $verVP, $verOS) ?>" class="btn" style="background:#f59e0b; color:#fff; font-weight:700;">
+            <?= $verEst ? 'Ocultar' : 'Visualizar' ?>
+        </a>
     </div>
 
-    <div id="secaoEstoque" style="display:<?= $abrirEstoqueAuto ? 'block' : 'none' ?>; margin-top:18px; border-top:1px solid #fde68a; padding-top:16px;">
-        <form method="POST" class="grid-3">
+    <?php if ($verEst): ?>
+    <div style="margin-top:18px; border-top:1px solid #fde68a; padding-top:16px;">
+        <form method="POST" action="<?= linkAdm(true, $verVP, $verOS) ?>" class="grid-3">
             <input type="hidden" name="lancar_peca_adm" value="1">
             <div>
                 <label>Código / Referência</label>
@@ -211,26 +219,29 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
                     $editandoId = isset($_GET['editar_peca']) ? (int)$_GET['editar_peca'] : 0;
                     while($p = $pecasLista->fetch_assoc()): 
                         $emEdicao = ($editandoId === (int)$p['id']);
+                        $formId = "form_peca_" . $p['id'];
                     ?>
                     <tr>
                         <?php if ($emEdicao): ?>
-                        <form method="POST">
-                            <input type="hidden" name="editar_peca_adm" value="1">
-                            <input type="hidden" name="peca_id" value="<?= $p['id'] ?>">
-                            <td><?= htmlspecialchars($p['codigo']) ?></td>
+                            <td>
+                                <form id="<?= $formId ?>" method="POST" action="<?= linkAdm(true, $verVP, $verOS) ?>">
+                                    <input type="hidden" name="editar_peca_adm" value="1">
+                                    <input type="hidden" name="peca_id" value="<?= $p['id'] ?>">
+                                </form>
+                                <?= htmlspecialchars($p['codigo']) ?>
+                            </td>
                             <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
                             <td>
-                                <input type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" style="width:75px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
+                                <input form="<?= $formId ?>" type="number" name="quantidade" value="<?= $p['quantidade'] ?>" min="0" required style="width:75px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
                             </td>
                             <td>
-                                <input type="number" step="0.01" name="valor_unitario" value="<?= number_format((float)$p['valor_unitario'], 2, '.', '') ?>" style="width:95px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
+                                <input form="<?= $formId ?>" type="number" step="0.01" name="valor_unitario" value="<?= number_format((float)$p['valor_unitario'], 2, '.', '') ?>" required style="width:95px; margin-bottom:0; padding:4px 6px; font-size:0.88em;">
                             </td>
                             <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
                             <td style="white-space:nowrap;">
-                                <button type="submit" class="btn btn-verde" style="padding:3px 7px; font-size:0.72em;">Salvar</button>
-                                <a href="?aba=adm" class="btn" style="background:#e5e7eb; color:#111; padding:3px 7px; font-size:0.72em;">Cancelar</a>
+                                <button form="<?= $formId ?>" type="submit" class="btn btn-verde" style="padding:3px 7px; font-size:0.72em;">Salvar</button>
+                                <a href="<?= linkAdm(true, $verVP, $verOS) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:3px 7px; font-size:0.72em;">Cancelar</a>
                             </td>
-                        </form>
                         <?php else: ?>
                             <td><?= htmlspecialchars($p['codigo']) ?></td>
                             <td><strong><?= htmlspecialchars($p['nome_peca']) ?></strong></td>
@@ -238,8 +249,8 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
                             <td><?= formatarRS($p['valor_unitario']) ?></td>
                             <td><?= formatarRS($p['quantidade'] * $p['valor_unitario']) ?></td>
                             <td style="white-space:nowrap;">
-                                <a href="?aba=adm&editar_peca=<?= $p['id'] ?>" class="btn" style="background:#374151; color:#fff; padding:2px 6px; font-size:0.68em; border-radius:3px;">Editar</a>
-                                <a href="?aba=adm&remover_peca=<?= $p['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Remover este item?')">Excluir</a>
+                                <a href="<?= linkAdm(true, $verVP, $verOS, '&editar_peca=' . $p['id']) ?>" class="btn" style="background:#374151; color:#fff; padding:2px 6px; font-size:0.68em; border-radius:3px;">Editar</a>
+                                <a href="<?= linkAdm(true, $verVP, $verOS, '&remover_peca=' . $p['id']) ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Remover este item?')">Excluir</a>
                             </td>
                         <?php endif; ?>
                     </tr>
@@ -248,6 +259,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             </table>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 <!-- BLOCO RECOLHÍVEL 2: HISTÓRICO SEPARADO DE VENDA DE PRODUTOS -->
 <div class="card" style="border-top: 4px solid #7c3aed; background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 25%);">
@@ -256,12 +268,13 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             <h3 style="margin:0; color:#5b21b6;">🛍️ Histórico Financeiro — Venda de Produtos (Loja / Mercado Livre)</h3>
             <small style="color:#6d28d9;">Detalhamento de vendas avulsas, custos, lucros e comprovantes</small>
         </div>
-        <button type="button" onclick="alternarSecao('secaoHistProdutos', this)" class="btn" style="background:#7c3aed; color:#fff; font-weight:700;">
-            Visualizar
-        </button>
+        <a href="<?= linkAdm($verEst, !$verVP, $verOS) ?>" class="btn" style="background:#7c3aed; color:#fff; font-weight:700;">
+            <?= $verVP ? 'Ocultar' : 'Visualizar' ?>
+        </a>
     </div>
 
-    <div id="secaoHistProdutos" style="display:none; margin-top:18px; border-top:1px solid #ddd6fe; padding-top:12px; overflow-x:auto;">
+    <?php if ($verVP): ?>
+    <div style="margin-top:18px; border-top:1px solid #ddd6fe; padding-top:12px; overflow-x:auto;">
         <table>
             <thead>
                 <tr><th>Data</th><th>Canal</th><th>Produto</th><th>Qtd</th><th>Vendido</th><th>Custo</th><th>Lucro</th><th>Anexo</th></tr>
@@ -286,6 +299,7 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             </tbody>
         </table>
     </div>
+    <?php endif; ?>
 </div>
 
 <!-- BLOCO RECOLHÍVEL 3: HISTÓRICO OFICINA -->
@@ -295,12 +309,13 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
             <h3 style="margin:0; color:#115e59;">🏍️ Histórico Financeiro — Serviços da Oficina e Comprovantes</h3>
             <small style="color:#0f766e;">Ordens de serviço, despesas com peças, anexos e exclusão</small>
         </div>
-        <button type="button" onclick="alternarSecao('secaoHistOficina', this)" class="btn" style="background:#0d9488; color:#fff; font-weight:700;">
-            Visualizar
-        </button>
+        <a href="<?= linkAdm($verEst, $verVP, !$verOS) ?>" class="btn" style="background:#0d9488; color:#fff; font-weight:700;">
+            <?= $verOS ? 'Ocultar' : 'Visualizar' ?>
+        </a>
     </div>
 
-    <div id="secaoHistOficina" style="display:none; margin-top:18px; border-top:1px solid #99f6e4; padding-top:12px; overflow-x:auto;">
+    <?php if ($verOS): ?>
+    <div style="margin-top:18px; border-top:1px solid #99f6e4; padding-top:12px; overflow-x:auto;">
         <table>
             <thead>
                 <tr><th>Data</th><th>Cliente / Moto</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th><th>Ação</th></tr>
@@ -325,12 +340,14 @@ $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produt
                         <?php endif; ?>
                     </td>
                     <td>
-                        <a href="?aba=adm&remover_servico=<?= $s['id'] ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Tem certeza que deseja excluir esta ordem de serviço?')">Excluir</a>
+                        <a href="<?= linkAdm($verEst, $verVP, true, '&remover_servico=' . $s['id']) ?>" class="btn btn-vermelho" style="padding:5px 10px; font-size:0.8em;" onclick="return confirm('Tem certeza que deseja excluir esta ordem de serviço?')">Excluir</a>
                     </td>
                 </tr>
                 <?php endwhile; ?>
             </tbody>
         </table>
     </div>
+    <?php endif; ?>
 </div>
+
 
