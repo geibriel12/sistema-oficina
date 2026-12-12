@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['nova_os'])) {
     $placa    = strtoupper(trim($_POST['placa']));
     $km       = trim($_POST['km_chegada']);
     $demanda  = trim($_POST['demanda_vendedor']);
-    $valor    = (float)str_replace(',', '.', $_POST['valor_servico']);
+    $valor    = 0.00;
     $mes      = date('Y-m');
 
     $stmt = $conn->prepare("INSERT INTO ordens_servico (cliente, telefone, modelo_moto, chassi, km_chegada, demanda_vendedor, valor_servico, mes_referencia) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['nova_os'])) {
     }
 }
 
-$ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, valor_servico, status FROM ordens_servico ORDER BY id DESC LIMIT 15");
+$ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, status FROM ordens_servico ORDER BY id DESC LIMIT 15");
 ?>
 
 <div class="card">
@@ -41,7 +41,7 @@ $ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi
             </div>
         </div>
 
-        <div class="grid-3">
+        <div class="grid-2">
             <div>
                 <label>Placa da Moto</label>
                 <input type="text" name="placa" required placeholder="Ex: ABC-1234 ou ABC1D23">
@@ -49,10 +49,6 @@ $ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi
             <div>
                 <label>KM na Chegada</label>
                 <input type="text" name="km_chegada" placeholder="Ex: 12.500">
-            </div>
-            <div>
-                <label>Valor Combinado do Serviço (R$)</label>
-                <input type="number" step="0.01" name="valor_servico" value="0.00" required>
             </div>
         </div>
 
@@ -68,7 +64,7 @@ $ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>OS</th><th>Data</th><th>Cliente</th><th>Moto / Placa</th><th>Valor</th><th>Status</th></tr>
+                <tr><th>OS</th><th>Data</th><th>Cliente</th><th>Moto / Placa</th><th>Status</th></tr>
             </thead>
             <tbody>
                 <?php while($os = $ultimasOS->fetch_assoc()): ?>
@@ -77,7 +73,6 @@ $ultimasOS = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi
                     <td><?= date('d/m H:i', strtotime($os['data_entrada'])) ?></td>
                     <td><?= htmlspecialchars($os['cliente']) ?></td>
                     <td><?= htmlspecialchars($os['modelo_moto']) ?><br><small>Placa: <strong><?= htmlspecialchars($os['chassi']) ?></strong></small></td>
-                    <td><?= formatarRS($os['valor_servico']) ?></td>
                     <td><span class="badge <?= $os['status']==='Concluído'?'bg-concluido':'bg-fila' ?>"><?= $os['status'] ?></span></td>
                 </tr>
                 <?php endwhile; ?>
