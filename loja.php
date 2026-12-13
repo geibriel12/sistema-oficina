@@ -46,9 +46,9 @@ if (isset($_GET['ajax'])) {
     <link rel="stylesheet" href="estilo.css">
     <script src="https://jsdelivr.net"></script>
 </head>
-<body>
+<body class="fundo-animado">
 
-<aside class="sidebar">
+<aside class="sidebar sidebar-loja">
     <div class="sidebar-topo">
         <div class="marca-g3">
             <span class="emblema">G3</span>
@@ -63,16 +63,16 @@ if (isset($_GET['ajax'])) {
     <div class="menu-titulo">Gestão</div>
     <a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>" data-aba="adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Administração</a>
 
-    <div style="margin-top:auto; padding-top:15px; border-top:1px solid #2a2c32;">
+    <div style="margin-top:auto; padding-top:15px; border-top:1px solid rgba(255,255,255,0.15);">
         <a href="login.php" class="menu-link" style="color:#93c5fd; font-weight:700;">Trocar Setor</a>
     </div>
 </aside>
 
 <main class="conteudo">
-    <div class="banner-setor banner-loja">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:#16171a; color:#fff; border-top:4px solid #d90429;">
         <div>
-            <h2>G3 Motos — Controle de Estoque e Vendas</h2>
-            <small>Período selecionado: <strong style="color:#fff;"><?= htmlspecialchars($textoPeriodo) ?></strong></small>
+            <h2 style="margin:0; color:#fff;">G3 Motos — Controle de Estoque e Vendas</h2>
+            <small style="color:#9ca3af;">Período selecionado: <strong style="color:#fff;"><?= htmlspecialchars($textoPeriodo) ?></strong></small>
         </div>
         <form method="GET" action="loja.php" style="display:flex; align-items:center; gap:8px; margin:0; flex-wrap:wrap;">
             <input type="hidden" id="inputAbaAtual" name="aba" value="<?= htmlspecialchars($aba) ?>">
