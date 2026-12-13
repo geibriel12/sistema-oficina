@@ -44,7 +44,7 @@ if (isset($_GET['ajax'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>G3 MOTOS — Estoque & Vendas</title>
     <link rel="stylesheet" href="estilo.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
@@ -52,34 +52,34 @@ if (isset($_GET['ajax'])) {
     <div class="sidebar-topo">
         <div class="marca-g3">
             <span class="emblema">G3</span>
-            <span>GESTÃO MOTOS</span>
+            <span>LOJA MOTOS</span>
         </div>
     </div>
 
     <div class="menu-titulo">Operação</div>
-    <a href="loja.php?aba=vendas<?= $queryPeriodoUrl ?>" data-aba="vendas" class="menu-link <?= $aba==='vendas'?'ativo':'' ?>">📊 Planilha de Vendas</a>
-    <a href="loja.php?aba=estoque<?= $queryPeriodoUrl ?>" data-aba="estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">🏍️ Estoque</a>
+    <a href="loja.php?aba=vendas<?= $queryPeriodoUrl ?>" data-aba="vendas" class="menu-link <?= $aba==='vendas'?'ativo':'' ?>">Planilha de Vendas</a>
+    <a href="loja.php?aba=estoque<?= $queryPeriodoUrl ?>" data-aba="estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque</a>
 
     <div class="menu-titulo">Gestão</div>
-    <a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>" data-aba="adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">🔒 Adm</a>
+    <a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>" data-aba="adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Administração</a>
 
     <div style="margin-top:auto; padding-top:15px; border-top:1px solid #2a2c32;">
-        <a href="login.php" class="menu-link" style="color:#93c5fd; font-weight:700;">🏠 Trocar Setor</a>
+        <a href="login.php" class="menu-link" style="color:#93c5fd; font-weight:700;">Trocar Setor</a>
     </div>
 </aside>
 
 <main class="conteudo">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:#16171a; color:#fff; border-top:4px solid #d90429;">
+    <div class="banner-setor banner-loja">
         <div>
-            <h2 style="margin:0; color:#fff;">G3 Motos — Controle de Estoque e Vendas</h2>
-            <small style="color:#9ca3af;">Período selecionado: <strong style="color:#fff;"><?= htmlspecialchars($textoPeriodo) ?></strong></small>
+            <h2>G3 Motos — Controle de Estoque e Vendas</h2>
+            <small>Período selecionado: <strong style="color:#fff;"><?= htmlspecialchars($textoPeriodo) ?></strong></small>
         </div>
         <form method="GET" action="loja.php" style="display:flex; align-items:center; gap:8px; margin:0; flex-wrap:wrap;">
             <input type="hidden" id="inputAbaAtual" name="aba" value="<?= htmlspecialchars($aba) ?>">
 
             <label style="margin:0; color:#fff; font-size:0.85em;">Mês:</label>
             <select name="mes_num" onchange="this.form.submit()" style="margin:0; padding:6px 10px; width:auto;">
-                <option value="todos" <?= $mesNumFiltro==='todos'?'selected':'' ?>>📅 Todos os Meses</option>
+                <option value="todos" <?= $mesNumFiltro==='todos'?'selected':'' ?>>Todos os Meses</option>
                 <?php foreach ($nomesMeses as $num => $nome): ?>
                     <option value="<?= $num ?>" <?= $mesNumFiltro===$num?'selected':'' ?>><?= $nome ?></option>
                 <?php endforeach; ?>
@@ -93,7 +93,7 @@ if (isset($_GET['ajax'])) {
             </select>
         </form>
     </div>
-    <div id="areaDinamica">
+    <div id="areaDinamica" style="transition: opacity 0.25s ease;">
         <?php
         if ($aba === 'estoque') {
             include 'aba_estoque_motos.php';
@@ -119,7 +119,7 @@ document.querySelectorAll('.menu-link[data-aba]').forEach(link => {
         document.getElementById('inputAbaAtual').value = novaAba;
         history.pushState(null, '', url);
 
-        area.style.opacity = '0.5';
+        area.style.opacity = '0.35';
 
         try {
             const resp = await fetch(url + '&ajax=1');
