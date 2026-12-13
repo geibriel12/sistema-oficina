@@ -24,6 +24,9 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
     <style>
+        body.login-body {
+            background: radial-gradient(circle at top, #2c3038 0%, #181a20 55%, #0d0e11 100%);
+        }
         .portal-wrap { max-width: 820px; width: 100%; padding: 20px; text-align: center; }
         .grade-setores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 28px; }
         
@@ -48,12 +51,12 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             box-shadow: 0 18px 36px rgba(0,0,0,0.7);
         }
 
-        /* IMAGEM DE FUNDO: OFICINA */
+        /* IMAGEM DE FUNDO: OFICINA (.png) */
         .card-setor.oficina {
             background-image: linear-gradient(180deg, rgba(18, 19, 22, 0.35) 0%, rgba(18, 19, 22, 0.80) 100%), url('fundo_oficina.png');
         }
 
-        /* IMAGEM DE FUNDO: LOJA */
+        /* IMAGEM DE FUNDO: LOJA (.png) */
         .card-setor.loja {
             border-top-color: #2563eb;
             background-image: linear-gradient(180deg, rgba(18, 19, 22, 0.35) 0%, rgba(18, 19, 22, 0.80) 100%), url('fundo_loja.png');
