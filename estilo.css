@@ -144,3 +144,104 @@ tr.cor-amarelo { background-color: #fef9c3 !important; }
 tr.cor-vermelho { background-color: #fee2e2 !important; }
 tr.cor-azul { background-color: #dbeafe !important; }
 @media (max-width: 850px) { .grid-4 { grid-template-columns: 1fr; } }
+/* =========================================
+   ANIMAÇÕES E MODERNIZAÇÃO DAS PÁGINAS INTERNAS
+   ========================================= */
+@keyframes aparecerCard {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.conteudo .card {
+    animation: aparecerCard 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border-radius: 10px;
+}
+
+.conteudo .card:hover {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.menu-link {
+    transition: all 0.25s ease;
+    border-left: 3px solid transparent;
+}
+
+.menu-link:hover {
+    transform: translateX(4px);
+    border-left-color: #d90429;
+}
+
+.menu-link.ativo {
+    border-left-color: #ffffff;
+    box-shadow: 0 4px 12px rgba(217, 4, 41, 0.35);
+}
+
+button, .btn {
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    border-radius: 6px;
+}
+
+button:hover, .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* BANNERS VISUAIS NO TOPO DA OFICINA E DA LOJA */
+.banner-setor {
+    position: relative;
+    border-radius: 10px;
+    padding: 26px 28px;
+    margin-bottom: 22px;
+    color: #ffffff;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    animation: aparecerCard 0.4s ease-out;
+}
+
+.banner-oficina {
+    border-top: 4px solid #d90429;
+    background-image: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.65) 100%), url('fundo_oficina.png');
+}
+
+.banner-loja {
+    border-top: 4px solid #2563eb;
+    background-image: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.65) 100%), url('fundo_loja.png');
+}
+
+.banner-setor h2 {
+    margin: 0 0 4px;
+    color: #ffffff;
+    font-size: 1.45em;
+    letter-spacing: 0.3px;
+}
+
+.banner-setor small {
+    color: #cbd5e1;
+    font-size: 0.9em;
+}
+/* =========================================
+   FUNDO ANIMADO E MENU COM IMAGEM (LOJA)
+   ========================================= */
+@keyframes fundoVivoPaginas {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+body.fundo-animado {
+    background: linear-gradient(-45deg, #0f172a, #1e293b, #450a0a, #172554);
+    background-size: 400% 400%;
+    animation: fundoVivoPaginas 12s ease infinite;
+}
+.sidebar.sidebar-loja {
+    background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.78) 100%), url('fundo_loja.png') !important;
+    background-size: cover !important;
+    background-position: center !important;
+}
