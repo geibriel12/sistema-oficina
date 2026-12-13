@@ -24,21 +24,69 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
     <style>
-        .portal-wrap { max-width: 780px; width: 100%; padding: 20px; text-align: center; }
+        .portal-wrap { max-width: 820px; width: 100%; padding: 20px; text-align: center; }
         .grade-setores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 28px; }
+        
         .card-setor {
-            background: #ffffff; color: #1c1e21; border-radius: 8px; padding: 36px 26px;
-            text-decoration: none; border-top: 5px solid #d90429; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
-            display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s;
+            position: relative;
+            border-radius: 10px;
+            padding: 48px 28px 32px;
+            min-height: 270px;
+            text-decoration: none;
+            border-top: 5px solid #d90429;
+            box-shadow: 0 14px 32px rgba(0,0,0,0.55);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background-size: cover;
+            background-position: center;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        .card-setor:hover { transform: translateY(-5px); }
-        .card-setor.loja { border-top-color: #2563eb; }
-        .card-setor .icone { font-size: 3.2em; margin-bottom: 12px; }
-        .card-setor h2 { margin: 0 0 10px; font-size: 1.5em; color: #16171a; }
-        .card-setor p { margin: 0 0 24px; color: #6b7280; font-size: 0.92em; line-height: 1.5; }
-        .btn-setor { background: #d90429; color: #fff; padding: 12px; border-radius: 5px; font-weight: 700; font-size: 0.95em; }
+        .card-setor:hover { 
+            transform: translateY(-5px); 
+            box-shadow: 0 18px 36px rgba(0,0,0,0.7);
+        }
+
+        /* IMAGEM DE FUNDO: OFICINA */
+        .card-setor.oficina {
+            background-image: linear-gradient(180deg, rgba(18, 19, 22, 0.35) 0%, rgba(18, 19, 22, 0.80) 100%), url('fundo_oficina.png');
+        }
+
+        /* IMAGEM DE FUNDO: LOJA */
+        .card-setor.loja {
+            border-top-color: #2563eb;
+            background-image: linear-gradient(180deg, rgba(18, 19, 22, 0.35) 0%, rgba(18, 19, 22, 0.80) 100%), url('fundo_loja.png');
+        }
+
+        .card-setor h2 { 
+            margin: 0 0 10px; 
+            font-size: 1.8em; 
+            color: #ffffff; 
+            text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+        }
+        .card-setor p { 
+            margin: 0 0 26px; 
+            color: #e5e7eb; 
+            font-size: 0.94em; 
+            line-height: 1.5;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+        }
+        .btn-setor { 
+            background: #d90429; 
+            color: #fff; 
+            padding: 13px; 
+            border-radius: 6px; 
+            font-weight: 700; 
+            font-size: 0.95em; 
+            letter-spacing: 0.5px;
+        }
         .card-setor.loja .btn-setor { background: #2563eb; }
-        @media (max-width: 650px) { .grade-setores { grid-template-columns: 1fr; } }
+        
+        @media (max-width: 650px) { 
+            .grade-setores { grid-template-columns: 1fr; } 
+            .card-setor { min-height: 230px; padding: 36px 22px 26px; }
+        }
     </style>
 </head>
 <body class="login-body">
@@ -52,7 +100,6 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
         <div class="grade-setores">
             <a href="login.php?acessar=oficina" class="card-setor oficina">
                 <div>
-                    <div class="icone">🔧</div>
                     <h2>Oficina</h2>
                     <p>Recepção de clientes, fila técnica dos mecânicos, montagem de lotes, estoque de peças e laudos PDF.</p>
                 </div>
@@ -61,7 +108,6 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
 
             <a href="loja.php" class="card-setor loja">
                 <div>
-                    <div class="icone">🏍️</div>
                     <h2>Loja</h2>
                     <p>Planilha de vendas de motos, entrada e consulta de estoque com notas fiscais e painel administrativo.</p>
                 </div>
