@@ -131,3 +131,16 @@ th { background: #f8fafc; color: #475569; font-weight: 700; text-transform: uppe
         white-space: nowrap;
     }
 }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.excel-wrap { overflow-x: auto; border: 1px solid #94a3b8; border-radius: 4px; }
+table.excel-table { width: 100%; border-collapse: collapse; font-size: 0.84em; background: #fff; margin-top: 0; }
+table.excel-table th { background: #1e293b; color: #fff; border: 1px solid #475569; padding: 7px 8px; white-space: nowrap; text-align: left; }
+table.excel-table td { border: 1px solid #cbd5e1; padding: 4px 6px; white-space: nowrap; }
+table.excel-table input, table.excel-table select { margin: 0; padding: 4px 6px; border: 1px solid transparent; background: transparent; font-size: 0.95em; width: 100%; min-width: 95px; }
+table.excel-table input:focus, table.excel-table select:focus { background: #fff; border: 1px solid #2563eb; }
+tr.cor-branco { background-color: #ffffff; }
+tr.cor-verde { background-color: #dcfce7 !important; }
+tr.cor-amarelo { background-color: #fef9c3 !important; }
+tr.cor-vermelho { background-color: #fee2e2 !important; }
+tr.cor-azul { background-color: #dbeafe !important; }
+@media (max-width: 850px) { .grid-4 { grid-template-columns: 1fr; } }

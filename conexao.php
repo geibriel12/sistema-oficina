@@ -145,7 +145,15 @@ $conn->query("CREATE TABLE IF NOT EXISTS vendas_produtos (
     mes_referencia VARCHAR(7),
     data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
-
+$conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS cor_moto VARCHAR(50) DEFAULT ''");
+$conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS status_estoque VARCHAR(30) DEFAULT 'Disponível'");
+$conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS nota_img1 LONGTEXT");
+$conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS nota_img2 LONGTEXT");
+$conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS mes_referencia VARCHAR(7)");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamento DECIMAL(10,2) DEFAULT 0");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
+$conn->query("MODIFY COLUMN vendas_motos.comprovante LONGTEXT");
 function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');
 }
