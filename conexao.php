@@ -153,7 +153,7 @@ $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS mes_referencia 
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamento DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
-$conn->query("MODIFY COLUMN vendas_motos.comprovante LONGTEXT");
+$conn->query("ALTER TABLE vendas_motos MODIFY COLUMN comprovante LONGTEXT");
 function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');
 }
