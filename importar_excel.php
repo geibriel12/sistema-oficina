@@ -1,6 +1,13 @@
 <?php
 include 'conexao.php';
 
+// Garante que todas as colunas existam no banco online antes de importar
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamento DECIMAL(10,2) DEFAULT 0");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS mes_referencia VARCHAR(7)");
+$conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS comprovante LONGTEXT");
+
 $vendas = [
     // AGOSTO 2026
     ['2026-08-08', 'Breno', 'Presencial', '99HSHF175TS024130', 'SHI 175 EFI', 'AGDA MARIANE MELO DE MOURA', '', 19990, 19990, 'Santander', 'Financiamento + Entrada', '', 'EMPLACAMENTO (NÃO PAGO) PRIMEIRA PARCELA (NÃO PAGO)', 19990, '2026-08'],
@@ -96,12 +103,25 @@ $vendas = [
     ['2026-12-10', 'GG', 'On-line', '99HSHF250VS001861', 'SHI 250', 'NADSON RAFAEL SANTOS', 'MONTES CLAROS', 22900, 19400, 'Motrix', 'Financiamento + Entrada', '', 'MOTO ESTOQUE MOC | Pix: 3500', 22900, '2026-12'],
 ];
 
+$stmtCheck = $conn->prepare("SELECT id FROM vendas_motos WHERE data_venda = ? AND cliente = ? LIMIT 1");
 $stmt = $conn->prepare("INSERT INTO vendas_motos 
     (data_venda, vendedor, modo_venda, chassi, modelo_moto, cliente, regiao, valor, valor_financiado, banco, forma_pagamento, moto_entrada, custo_emplacamento, custo_capacete, total, observacoes, cor_linha, comprovante, mes_referencia) 
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'branco', '', ?)");
 
+if (!$stmt) {
+    die("Erro SQL ao preparar inserção: " . $conn->error);
+}
+
 $inseridos = 0;
+$erros = [];
+
 foreach ($vendas as $v) {
+    $stmtCheck->bind_param("ss", $v[0], $v[5]);
+    $stmtCheck->execute();
+    if ($stmtCheck->get_result()->num_rows > 0) {
+        continue; // Já foi importado anteriormente
+    }
+
     $stmt->bind_param(
         "sssssssddsssdss",
         $v[0], $v[1], $v[2], $v[3], $v[4], $v[5], $v[6],
@@ -109,12 +129,17 @@ foreach ($vendas as $v) {
     );
     if ($stmt->execute()) {
         $inseridos++;
+    } else {
+        $erros[] = $v[5] . ": " . $stmt->error;
     }
 }
 
-echo "<div style='font-family:sans-serif; padding:30px; background:#dcfce7; color:#166534; border-radius:8px; max-width:500px; margin:50px auto; text-align:center;'>";
+echo "<div style='font-family:sans-serif; padding:30px; background:#dcfce7; color:#166534; border-radius:8px; max-width:540px; margin:50px auto; text-align:center;'>";
 echo "<h2>Importação Concluída!</h2>";
-echo "<p><strong>$inseridos vendas</strong> de Agosto a Dezembro de 2026 foram lançadas no sistema.</p>";
+echo "<p><strong>$inseridos novas vendas</strong> de Agosto a Dezembro de 2026 foram lançadas no sistema.</p>";
+if (!empty($erros)) {
+    echo "<div style='background:#fee2e2; color:#991b1b; padding:10px; margin:15px 0; text-align:left; font-size:0.85em;'><strong>Avisos:</strong><br>" . implode("<br>", $erros) . "</div>";
+}
 echo "<a href='loja.php' style='display:inline-block; margin-top:15px; padding:10px 20px; background:#166534; color:#fff; text-decoration:none; border-radius:6px; font-weight:bold;'>Ir para a Planilha de Vendas</a>";
 echo "</div>";
 ?>
