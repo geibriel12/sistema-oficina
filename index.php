@@ -8,11 +8,6 @@ if (!isset($_SESSION['perfil'])) {
 
 $perfil = $_SESSION['perfil'];
 $aba = $_GET['aba'] ?? ($perfil === 'casadepecas' ? 'estoque' : 'vendedor');
-
-if ($aba !== 'adm') {
-    unset($_SESSION['adm_liberado']);
-}
-
 $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
 ?>
 <!DOCTYPE html>
@@ -20,75 +15,56 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SISTEMA G3</title>
+    <title>SISTEMA G3 — Oficina</title>
     <link rel="stylesheet" href="estilo.css">
-
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#d90429">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
-<body>
+<body class="fundo-animado">
 
-<aside class="sidebar">
+<aside class="sidebar sidebar-oficina">
     <div class="sidebar-topo">
         <div class="marca-g3">
             <span class="emblema">G3</span>
-            <span>SISTEMA G3</span>
+            <span>OFICINA</span>
         </div>
     </div>
 
     <?php if ($perfil === 'oficina'): ?>
         <div class="menu-titulo">Operação</div>
-        <a href="?aba=vendedor" class="menu-link <?= $aba==='vendedor'?'ativo':'' ?>">Lançar Clientes</a>
+        <a href="?aba=vendedor" class="menu-link <?= $aba==='vendedor'?'ativo':'' ?>">Recepção / Clientes</a>
         <a href="?aba=mecanico" class="menu-link <?= $aba==='mecanico'?'ativo':'' ?>">Fila Técnica</a>
-        <a href="?aba=montagens" class="menu-link <?= $aba==='montagens'?'ativo':'' ?>">Montagens</a>
-        <a href="?aba=vendas_produtos" class="menu-link <?= $aba==='vendas_produtos'?'ativo':'' ?>">Vender Produtos</a>
-        <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque</a>
+        <a href="?aba=montagens" class="menu-link <?= $aba==='montagens'?'ativo':'' ?>">Montagem de Lotes</a>
+        <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque de Peças</a>
 
         <div class="menu-titulo">Gestão</div>
-        <a href="?aba=adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Adm</a>
+        <a href="?aba=adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Administração</a>
     <?php else: ?>
         <div class="menu-titulo">Casa de Peças</div>
-        <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque Disponível</a>
-        <a href="?aba=vendas_produtos" class="menu-link <?= $aba==='vendas_produtos'?'ativo':'' ?>">Vender Produtos</a>
+        <a href="?aba=estoque" class="menu-link ativo">Estoque Disponível</a>
     <?php endif; ?>
 
-    <a href="logout.php" class="menu-link" style="margin-top:auto; color:#f87171;">Encerrar Sessão</a>
+    <div style="margin-top:auto; padding-top:15px; border-top:1px solid rgba(255,255,255,0.15);">
+        <a href="login.php" class="menu-link" style="color:#93c5fd; font-weight:700;">Trocar Setor</a>
+    </div>
 </aside>
 
 <main class="conteudo">
+    <div class="card" style="background:#16171a; color:#fff; border-top:4px solid #d90429;">
+        <h2 style="margin:0; color:#fff;">G3 Motos — Gestão de Oficina</h2>
+        <small style="color:#9ca3af;">Controle de recepção, fila técnica, montagem de lotes e peças</small>
+    </div>
+
     <?php
     if ($perfil === 'casadepecas') {
-        if ($aba === 'vendas_produtos') include 'aba_vendas_produtos.php';
-        else include 'aba_estoque.php';
+        include 'aba_estoque.php';
     } else {
         if ($aba === 'vendedor') include 'aba_vendedor.php';
         elseif ($aba === 'mecanico') include 'aba_mecanico.php';
         elseif ($aba === 'montagens') include 'aba_montagens.php';
-        elseif ($aba === 'vendas_produtos') include 'aba_vendas_produtos.php';
         elseif ($aba === 'estoque') include 'aba_estoque.php';
         elseif ($aba === 'adm') include 'aba_adm.php';
     }
     ?>
 </main>
-
-<script>
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js');
-    }
-    if (("standalone" in window.navigator) && window.navigator.standalone) {
-        document.addEventListener("click", function(e) {
-            const a = e.target.closest("a");
-            if (a && a.href && a.target !== "_blank" && a.origin === location.origin) {
-                e.preventDefault();
-                location.href = a.href;
-            }
-        });
-    }
-</script>
 
 </body>
 </html>
