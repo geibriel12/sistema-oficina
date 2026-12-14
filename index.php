@@ -41,6 +41,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         <a href="?aba=mecanico" class="menu-link <?= $aba==='mecanico'?'ativo':'' ?>">Fila Técnica</a>
         <a href="?aba=montagens" class="menu-link <?= $aba==='montagens'?'ativo':'' ?>">Montagem de Lotes</a>
         <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque de Peças</a>
+        <a href="?aba=vendas_produtos" class="menu-link <?= $aba==='vendas_produtos'?'ativo':'' ?>">Venda de Produtos</a>
 
         <div class="menu-titulo">Gestão</div>
         <a href="?aba=adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Administração</a>
@@ -68,6 +69,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         elseif ($aba === 'mecanico') include 'aba_mecanico.php';
         elseif ($aba === 'montagens') include 'aba_montagens.php';
         elseif ($aba === 'estoque') include 'aba_estoque.php';
+        elseif ($aba === 'vendas_produtos') include 'aba_vendas_produtos.php';
         elseif ($aba === 'adm') include 'aba_adm.php';
     }
     ?>
