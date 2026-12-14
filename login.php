@@ -24,7 +24,6 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
     <style>
-        /* FUNDO VIVO COM MOVIMENTO SUAVE */
         body.login-body {
             background: linear-gradient(-45deg, #0f172a, #1e293b, #450a0a, #172554);
             background-size: 400% 400%;
@@ -67,7 +66,6 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             margin-top: 34px;
         }
 
-        /* CARTÕES CENTRALIZADOS E INTERATIVOS */
         .card-setor {
             position: relative;
             border-radius: 14px;
@@ -84,7 +82,7 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             background-size: cover;
             background-position: center;
             overflow: hidden;
-            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
         }
 
         .card-setor:hover {
@@ -96,12 +94,10 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             box-shadow: 0 24px 48px rgba(37, 99, 235, 0.35);
         }
 
-        /* IMAGEM DE FUNDO: OFICINA (.png) */
         .card-setor.oficina {
             background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.78) 100%), url('fundo_oficina.png');
         }
 
-        /* IMAGEM DE FUNDO: LOJA (.png) */
         .card-setor.loja {
             border-top-color: #2563eb;
             background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.78) 100%), url('fundo_loja.png');
@@ -121,7 +117,6 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             transform: scale(1.06);
         }
 
-        /* BOTÃO COM EFEITO DE BRILHO AO PASSAR O MOUSE */
         .btn-setor {
             position: relative;
             overflow: hidden;
@@ -135,7 +130,7 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             width: 85%;
             max-width: 240px;
             box-shadow: 0 4px 15px rgba(217, 4, 41, 0.45);
-            transition: transform 0.25s ease, background 0.25s ease;
+            transition: transform 0.25s ease;
         }
 
         .card-setor.loja .btn-setor {
@@ -154,13 +149,8 @@ if (isset($_GET['acessar']) && $_GET['acessar'] === 'oficina') {
             transition: left 0.55s ease;
         }
 
-        .card-setor:hover .btn-setor::after {
-            left: 140%;
-        }
-
-        .card-setor:hover .btn-setor {
-            transform: scale(1.04);
-        }
+        .card-setor:hover .btn-setor::after { left: 140%; }
+        .card-setor:hover .btn-setor { transform: scale(1.04); }
 
         @media (max-width: 650px) {
             .grade-setores { grid-template-columns: 1fr; gap: 20px; }

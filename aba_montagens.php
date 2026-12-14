@@ -32,7 +32,7 @@ $listaMontagens = $conn->query("SELECT * FROM montagens ORDER BY data_montagem D
 </div>
 
 <div class="card">
-    <h2>🏭 Registrar Montagem de Moto (Lotes)</h2>
+    <h2> Registrar Montagem de Moto (Lotes)</h2>
     <?php if($msg): ?><div class="badge bg-concluido" style="padding:10px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
 
     <form method="POST">
@@ -72,7 +72,7 @@ $listaMontagens = $conn->query("SELECT * FROM montagens ORDER BY data_montagem D
 </div>
 
 <div class="card">
-    <h3>📋 Histórico Completo de Montagens</h3>
+    <h3> Histórico Completo de Montagens</h3>
     <table>
         <thead>
             <tr>

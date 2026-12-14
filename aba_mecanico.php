@@ -150,7 +150,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
     </div>
 
     <div style="background:#f1f2f6; padding:15px; border-radius:6px; margin-bottom:20px;">
-        <h4>🏪 Utilizar Peça do Estoque da Loja (Opcional)</h4>
+        <h4> Utilizar Peça do Estoque da Loja (Opcional)</h4>
         <form method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" class="grid-3">
             <input type="hidden" name="adicionar_peca" value="1">
             <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
@@ -214,7 +214,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
 
         <div class="grid-2">
             <div>
-                <label>💳 Comprovante de Pagamento do Cliente (Câmera ou Arquivo)</label>
+                <label> Comprovante de Pagamento do Cliente (Câmera ou Arquivo)</label>
                 <input type="file" id="inputPagto" name="foto_pagamento" accept="image/*,.pdf" onchange="otimizarImagem(this)">
                 <?php if(!empty($selecionada['tem_pagto'])): ?>
                     <div style="margin-top:4px;">

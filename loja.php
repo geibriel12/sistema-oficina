@@ -44,6 +44,14 @@ if (isset($_GET['ajax'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>G3 MOTOS — Estoque & Vendas</title>
     <link rel="stylesheet" href="estilo.css">
+
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#d90429">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
     <script src="https://jsdelivr.net"></script>
 </head>
 <body class="fundo-animado">
@@ -93,6 +101,7 @@ if (isset($_GET['ajax'])) {
             </select>
         </form>
     </div>
+
     <div id="areaDinamica" style="transition: opacity 0.25s ease;">
         <?php
         if ($aba === 'estoque') {
@@ -107,6 +116,10 @@ if (isset($_GET['ajax'])) {
 </main>
 
 <script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js');
+}
+
 document.querySelectorAll('.menu-link[data-aba]').forEach(link => {
     link.addEventListener('click', async function(e) {
         e.preventDefault();
