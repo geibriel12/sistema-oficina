@@ -134,7 +134,14 @@ $listaMotos = $conn->query("SELECT id, chassi, ano_modelo, nome_moto, cor_moto, 
 </div>
 
 <?php if ($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
-
+<!-- BOTÃO RÁPIDO PARA IMPORTAR AS 80 VENDAS DA PLANILHA EXCEL -->
+<div class="card" style="border-top:4px solid #f59e0b; background:#fffbeb; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+        <h3 style="margin:0; color:#92400e;">Importar Vendas da Planilha Excel (Ago a Dez/2026)</h3>
+        <small style="color:#b45309;">Clique no botão ao lado para lançar automaticamente todas as 80 vendas antigas no sistema.</small>
+    </div>
+    <a href="importar_excel.php" class="btn" style="background:#f59e0b; color:#fff; font-weight:bold; padding:12px 20px;">Importar Planilha Agora →</a>
+</div>
 <!-- FORMULÁRIO 1: LANÇAR NOVA VENDA -->
 <div class="card" style="border-top:4px solid #10b981;">
     <h3>💼 Lançar Nova Venda de Moto</h3>
