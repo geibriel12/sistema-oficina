@@ -52,7 +52,7 @@ if (isset($_GET['ajax'])) {
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-    <script src="https://jsdelivr.net"></script>
+    <script src="https://jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="fundo-animado">
 

@@ -154,7 +154,7 @@ $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamen
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
 $conn->query("ALTER TABLE vendas_motos MODIFY COLUMN comprovante LONGTEXT");
-function formatarRS($v) {
+$conn->query("UPDATE vendas_motos SET total = valor WHERE total = 0 AND valor > 0");function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');
 }
 ?>
