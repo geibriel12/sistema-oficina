@@ -1,7 +1,6 @@
 <?php
 $msg = "";
 
-// Salvar edição direta da linha estilo Excel
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_linha_excel'])) {
     $id        = (int)$_POST['id_venda'];
     $dataVenda = $_POST['data_venda'];
@@ -42,248 +41,211 @@ if (isset($_GET['excluir_venda'])) {
     $msg = "Venda removida da planilha.";
 }
 
-// Indicadores do período
-$resTot = $conn->query("SELECT COUNT(*) AS qtd, COALESCE(SUM(total), 0) AS fat FROM vendas_motos WHERE $condicaoPeriodo")->fetch_assoc();
+$resTot = $conn->query("SELECT COUNT(*) AS qtd FROM vendas_motos WHERE $condicaoPeriodo")->fetch_assoc();
 $qtdEstoqueDisp = $conn->query("SELECT COUNT(*) AS c FROM estoque_motos WHERE status_estoque = 'Disponível'")->fetch_assoc()['c'] ?? 0;
 
-// Ranking Regiões (Top 5 para gráfico estilo barra moderna)
 $resReg = $conn->query("SELECT regiao, COUNT(*) AS qtd FROM vendas_motos WHERE $condicaoPeriodo AND regiao != '' GROUP BY regiao ORDER BY qtd DESC LIMIT 5");
-$labelsReg = []; 
 $dadosReg = [];
+$maxReg = 1;
 if ($resReg) {
     while ($r = $resReg->fetch_assoc()) {
-        $labelsReg[] = $r['regiao'];
-        $dadosReg[]  = (int)$r['qtd'];
+        $q = (int)$r['qtd'];
+        if ($q > $maxReg) $maxReg = $q;
+        $dadosReg[] = ['nome' => $r['regiao'], 'qtd' => $q];
     }
 }
 
-// Ranking Motos (Top 5 para gráfico estilo barra moderna)
 $resMod = $conn->query("SELECT modelo_moto, COUNT(*) AS qtd FROM vendas_motos WHERE $condicaoPeriodo AND modelo_moto != '' GROUP BY modelo_moto ORDER BY qtd DESC LIMIT 5");
-$labelsMod = []; 
 $dadosMod = [];
+$maxMod = 1;
 if ($resMod) {
     while ($m = $resMod->fetch_assoc()) {
-        $labelsMod[] = $m['modelo_moto'];
-        $dadosMod[]  = (int)$m['qtd'];
+        $q = (int)$m['qtd'];
+        if ($q > $maxMod) $maxMod = $q;
+        $dadosMod[] = ['nome' => $m['modelo_moto'], 'qtd' => $q];
     }
 }
 
-// Lista da planilha editável
 $vendasLista = $conn->query("SELECT id, data_venda, vendedor, modo_venda, chassi, modelo_moto, cliente, regiao, valor, valor_financiado, banco, forma_pagamento, moto_entrada, custo_emplacamento, custo_capacete, total, observacoes, cor_linha, (LENGTH(comprovante) > 0) AS tem_comp FROM vendas_motos WHERE $condicaoPeriodo ORDER BY data_venda DESC, id DESC");
 ?>
 
 <style>
-/* CONTÊINERES SUPER COMPACTOS */
-.kpi-mini-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+/* MINI PÍLULAS ULTRA-COMPACTAS NO TOPO */
+.kpi-barra-fina {
+    display: flex;
     gap: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
 }
-.kpi-mini {
+.kpi-pilula {
     background: rgba(255, 255, 255, 0.96);
-    border-radius: 8px;
-    padding: 10px 14px;
+    border-radius: 6px;
+    padding: 6px 14px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    gap: 10px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
     border-left: 4px solid #10b981;
 }
-.kpi-mini.azul { border-left-color: #2563eb; }
-.kpi-mini.vermelho { border-left-color: #d90429; }
-.kpi-mini-titulo { font-size: 0.78em; color: #64748b; font-weight: 700; text-transform: uppercase; }
-.kpi-mini-valor { font-size: 1.25em; font-weight: 800; color: #0f172a; margin-top: 2px; }
+.kpi-pilula.azul { border-left-color: #2563eb; }
+.kpi-pilula span { font-size: 0.78em; color: #475569; font-weight: 700; text-transform: uppercase; }
+.kpi-pilula strong { font-size: 1.05em; color: #0f172a; }
 
-/* GRÁFICOS FLUTUANTES MODERNOS (SEM CONTÊINER BRANCO) */
+/* GRÁFICOS FLUTUANTES NATIVOS (SEM DEPENDÊNCIA EXTERNA) */
 .graficos-flutuantes {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-    margin-bottom: 18px;
-    padding: 6px 4px;
+    gap: 16px;
+    margin-bottom: 14px;
 }
 .grafico-box {
     background: rgba(15, 23, 42, 0.45);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    padding: 14px 18px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    border-radius: 10px;
+    padding: 10px 16px;
 }
 .grafico-box h4 {
-    margin: 0 0 10px;
+    margin: 0 0 8px;
     color: #f8fafc;
-    font-size: 0.92em;
+    font-size: 0.85em;
     font-weight: 600;
-    letter-spacing: 0.4px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    letter-spacing: 0.3px;
 }
-.grafico-box h4 span {
-    font-size: 0.8em;
-    color: #94a3b8;
-    font-weight: 400;
+.chart-colunas {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    height: 95px;
+    padding-top: 18px;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+.chart-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    max-width: 75px;
+    height: 100%;
+    justify-content: flex-end;
+}
+.chart-valor {
+    color: #ffffff;
+    font-size: 0.78em;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+.chart-barra {
+    width: 65%;
+    min-height: 6px;
+    border-radius: 5px 5px 0 0;
+    transition: height 0.6s ease;
+}
+.chart-rotulo {
+    color: #cbd5e1;
+    font-size: 0.68em;
+    font-weight: 600;
+    text-align: center;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 75px;
 }
 
-/* DESTAQUE MÁXIMO PARA A PLANILHA */
+/* PLANILHA COM MÁXIMO ESPAÇO NA TELA */
 .card-planilha-destaque {
     background: #ffffff;
     border-radius: 10px;
-    padding: 16px;
+    padding: 14px;
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
     border-top: 4px solid #d90429;
 }
 
 @media (max-width: 850px) {
-    .kpi-mini-grid { grid-template-columns: 1fr; }
     .graficos-flutuantes { grid-template-columns: 1fr; }
 }
 </style>
 
-<?php if ($msg): ?><div class="badge bg-concluido" style="padding:10px; margin-bottom:12px; display:block;"><?= $msg ?></div><?php endif; ?>
+<?php if ($msg): ?><div class="badge bg-concluido" style="padding:8px 12px; margin-bottom:10px; display:block;"><?= $msg ?></div><?php endif; ?>
 
-<!-- 1. CONTÊINERES COMPACTOS NO TOPO -->
-<div class="kpi-mini-grid">
-    <div class="kpi-mini">
-        <div>
-            <div class="kpi-mini-titulo">Motos Vendidas</div>
-            <div class="kpi-mini-valor" style="color:#059669;"><?= (int)$resTot['qtd'] ?> unid.</div>
-        </div>
-        <span style="font-size:0.78em; color:#64748b;"><?= htmlspecialchars($textoPeriodo) ?></span>
+<!-- 1. CONTÊINERES SUPER COMPACTOS (SEM FATURAMENTO) -->
+<div class="kpi-barra-fina">
+    <div class="kpi-pilula">
+        <span>Motos Vendidas:</span>
+        <strong style="color:#059669;"><?= (int)$resTot['qtd'] ?> unid.</strong>
     </div>
 
-    <div class="kpi-mini vermelho">
-        <div>
-            <div class="kpi-mini-titulo">Faturamento</div>
-            <div class="kpi-mini-valor" style="color:#d90429;"><?= formatarRS($resTot['fat']) ?></div>
-        </div>
-    </div>
-
-    <div class="kpi-mini azul">
-        <div>
-            <div class="kpi-mini-titulo">Estoque Disponível</div>
-            <div class="kpi-mini-valor" style="color:#2563eb;"><?= (int)$qtdEstoqueDisp ?> motos</div>
-        </div>
-        <a href="loja.php?aba=estoque<?= $queryPeriodoUrl ?>" style="font-size:0.8em; color:#2563eb; font-weight:700; text-decoration:none;">Ver →</a>
+    <div class="kpi-pilula azul">
+        <span>Estoque Disponível:</span>
+        <strong style="color:#2563eb;"><?= (int)$qtdEstoqueDisp ?> motos</strong>
+        <a href="loja.php?aba=estoque<?= $queryPeriodoUrl ?>" style="font-size:0.78em; color:#2563eb; font-weight:700; text-decoration:none; margin-left:4px;">Ver →</a>
     </div>
 </div>
 
-<!-- 2. GRÁFICOS FLUTUANTES (ESTILO MODERNO SEM CAIXA BRANCA) -->
+<!-- 2. GRÁFICOS FLUTUANTES NATIVOS -->
+<?php
+$coresReg = ['#3b82f6', '#06b6d4', '#6366f1', '#8b5cf6', '#ec4899'];
+$coresMod = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#14b8a6'];
+?>
 <div class="graficos-flutuantes">
     <div class="grafico-box">
-        <h4>Regiões que Mais Venderam <span>Ranking por volume</span></h4>
-        <?php if (empty($labelsReg)): ?>
-            <p style="color:#94a3b8; font-size:0.85em; text-align:center; padding:25px 0;">Sem vendas registradas neste período.</p>
+        <h4>Regiões que Mais Venderam</h4>
+        <?php if (empty($dadosReg)): ?>
+            <p style="color:#94a3b8; font-size:0.8em; text-align:center; padding:18px 0; margin:0;">Sem vendas registradas neste período.</p>
         <?php else: ?>
-            <canvas id="grafTopRegioes" height="115"></canvas>
+            <div class="chart-colunas">
+                <?php foreach ($dadosReg as $i => $item): 
+                    $altura = round(($item['qtd'] / $maxReg) * 100);
+                    $cor = $coresReg[$i % count($coresReg)];
+                ?>
+                <div class="chart-item" title="<?= htmlspecialchars($item['nome']) ?>: <?= $item['qtd'] ?>">
+                    <span class="chart-valor"><?= $item['qtd'] ?></span>
+                    <div class="chart-barra" style="height: <?= $altura ?>%; background: <?= $cor ?>;"></div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <div style="display:flex; justify-content:space-around; gap:8px;">
+                <?php foreach ($dadosReg as $item): ?>
+                    <span class="chart-rotulo" title="<?= htmlspecialchars($item['nome']) ?>"><?= htmlspecialchars($item['nome']) ?></span>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
     </div>
 
     <div class="grafico-box">
-        <h4>Modelos Mais Vendidos <span>Ranking por modelo</span></h4>
-        <?php if (empty($labelsMod)): ?>
-            <p style="color:#94a3b8; font-size:0.85em; text-align:center; padding:25px 0;">Sem vendas registradas neste período.</p>
+        <h4>Modelos Mais Vendidos</h4>
+        <?php if (empty($dadosMod)): ?>
+            <p style="color:#94a3b8; font-size:0.8em; text-align:center; padding:18px 0; margin:0;">Sem vendas registradas neste período.</p>
         <?php else: ?>
-            <canvas id="grafTopMotos" height="115"></canvas>
+            <div class="chart-colunas">
+                <?php foreach ($dadosMod as $i => $item): 
+                    $altura = round(($item['qtd'] / $maxMod) * 100);
+                    $cor = $coresMod[$i % count($coresMod)];
+                ?>
+                <div class="chart-item" title="<?= htmlspecialchars($item['nome']) ?>: <?= $item['qtd'] ?>">
+                    <span class="chart-valor"><?= $item['qtd'] ?></span>
+                    <div class="chart-barra" style="height: <?= $altura ?>%; background: <?= $cor ?>;"></div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <div style="display:flex; justify-content:space-around; gap:8px;">
+                <?php foreach ($dadosMod as $item): ?>
+                    <span class="chart-rotulo" title="<?= htmlspecialchars($item['nome']) ?>"><?= htmlspecialchars($item['nome']) ?></span>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
     </div>
 </div>
-
-<script>
-// Plugin para exibir os valores flutuando no topo de cada barra
-const pluginValoresTopo = {
-    id: 'valoresTopo',
-    afterDatasetsDraw(chart) {
-        const { ctx } = chart;
-        chart.data.datasets.forEach((dataset, i) => {
-            const meta = chart.getDatasetMeta(i);
-            meta.data.forEach((bar, index) => {
-                const valor = dataset.data[index];
-                ctx.save();
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 12px Segoe UI, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(valor, bar.x, bar.y - 6);
-                ctx.restore();
-            });
-        });
-    }
-};
-
-const opcoesFlutuantes = {
-    responsive: true,
-    layout: { padding: { top: 20 } },
-    plugins: {
-        legend: { display: false },
-        tooltip: {
-            backgroundColor: 'rgba(15, 23, 42, 0.95)',
-            titleColor: '#fff',
-            bodyColor: '#38bdf8',
-            padding: 10,
-            cornerRadius: 8
-        }
-    },
-    scales: {
-        x: {
-            grid: { display: false },
-            ticks: { color: '#e2e8f0', font: { size: 11, weight: '600' } }
-        },
-        y: {
-            beginAtZero: true,
-            border: { display: false },
-            grid: { color: 'rgba(255, 255, 255, 0.08)' },
-            ticks: { display: false }
-        }
-    }
-};
-
-<?php if (!empty($labelsReg)): ?>
-new Chart(document.getElementById('grafTopRegioes'), {
-    type: 'bar',
-    data: {
-        labels: <?= json_encode($labelsReg) ?>,
-        datasets: [{
-            label: 'Motos Vendidas',
-            data: <?= json_encode($dadosReg) ?>,
-            backgroundColor: ['#3b82f6', '#06b6d4', '#6366f1', '#8b5cf6', '#ec4899'],
-            borderRadius: 6,
-            barPercentage: 0.55
-        }]
-    },
-    options: opcoesFlutuantes,
-    plugins: [pluginValoresTopo]
-});
-<?php endif; ?>
-
-<?php if (!empty($labelsMod)): ?>
-new Chart(document.getElementById('grafTopMotos'), {
-    type: 'bar',
-    data: {
-        labels: <?= json_encode($labelsMod) ?>,
-        datasets: [{
-            label: 'Unidades Vendidas',
-            data: <?= json_encode($dadosMod) ?>,
-            backgroundColor: ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#14b8a6'],
-            borderRadius: 6,
-            barPercentage: 0.55
-        }]
-    },
-    options: opcoesFlutuantes,
-    plugins: [pluginValoresTopo]
-});
-<?php endif; ?>
-</script>
-<!-- 3. PLANILHA DE VENDAS COM DESTAQUE MÁXIMO -->
+<!-- 3. PLANILHA DE VENDAS AMPLIADA -->
 <div class="card-planilha-destaque">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <div>
-            <h3 style="margin:0; font-size:1.2em; color:#0f172a;">Planilha de Vendas (<?= htmlspecialchars($textoPeriodo) ?>)</h3>
-            <small style="color:#64748b;">Edite diretamente nas células, altere a cor de conferência e clique em <strong>Salvar</strong> na linha.</small>
+            <h3 style="margin:0; font-size:1.15em; color:#0f172a;">Planilha de Vendas (<?= htmlspecialchars($textoPeriodo) ?>)</h3>
         </div>
-        <div style="font-size:0.78em; display:flex; gap:6px; flex-wrap:wrap;">
+        <div style="font-size:0.75em; display:flex; gap:6px; flex-wrap:wrap;">
             <span class="badge" style="background:#dcfce7; color:#166534;">Conferido</span>
             <span class="badge" style="background:#fef9c3; color:#854d0e;">Pendente</span>
             <span class="badge" style="background:#dbeafe; color:#1e40af;">Documentação</span>
@@ -291,7 +253,7 @@ new Chart(document.getElementById('grafTopMotos'), {
         </div>
     </div>
 
-    <div class="excel-wrap" style="max-height: 68vh; overflow-y: auto;">
+    <div class="excel-wrap" style="max-height: 75vh; overflow-y: auto;">
         <table class="excel-table">
             <thead style="position: sticky; top: 0; z-index: 5;">
                 <tr>
