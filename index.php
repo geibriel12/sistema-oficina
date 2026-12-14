@@ -19,8 +19,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
     <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="fundo-animado">
-
-<aside class="sidebar sidebar-oficina">
+<aside class="sidebar" style="background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.78) 100%), url('fundo_oficina.png'); background-size: cover; background-position: center;">
     <div class="sidebar-topo">
         <div class="marca-g3">
             <span class="emblema">G3</span>
