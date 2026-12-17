@@ -96,16 +96,23 @@ $despesasOficina    = (float)$qFin['despesas'];
 $custoPosVenda      = (float)$qPV['total_pv'];
 $lucroOficina       = $faturamentoOficina - ($despesasOficina + $custoPosVenda);
 
-// 2. PRODUTOS UNIFICADOS (Vendas Diretas Loja/ML + Peças Lançadas nos Serviços)
+// 2. PRODUTOS UNIFICADOS (Vendas Diretas + Peças Lançadas nos Serviços pelo VALOR DE VENDA)
 $qProdDireto = $conn->query("SELECT 
     COALESCE(SUM(valor_total), 0) AS fat_direto,
     COALESCE(SUM(custo_total), 0) AS custo_direto
     FROM vendas_produtos")->fetch_assoc();
 
 $qProdOS = $conn->query("SELECT 
-    COALESCE(SUM(CASE WHEN valor_venda_total > 0 THEN valor_venda_total ELSE valor_total END), 0) AS fat_os,
-    COALESCE(SUM(valor_total), 0) AS custo_os
-    FROM os_pecas_usadas")->fetch_assoc();
+    COALESCE(SUM(
+        CASE 
+            WHEN u.valor_venda_total > 0 THEN u.valor_venda_total
+            WHEN e.valor_venda > 0 THEN (e.valor_venda * u.quantidade)
+            ELSE ROUND(u.valor_total * 2.30, 2)
+        END
+    ), 0) AS fat_os,
+    COALESCE(SUM(u.valor_total), 0) AS custo_os
+    FROM os_pecas_usadas u
+    LEFT JOIN estoque_pecas e ON e.id = u.peca_id")->fetch_assoc();
 
 $fatProdDireto   = (float)$qProdDireto['fat_direto'];
 $custoProdDireto = (float)$qProdDireto['custo_direto'];
@@ -121,7 +128,7 @@ $lucroProdutos       = $faturamentoProdutos - $despesasProdutos;
 $pecasLista      = $conn->query("SELECT * FROM estoque_pecas ORDER BY id DESC");
 $servicosLista   = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, valor_servico, custo_pecas_estoque, gasto_excedente, status, (LENGTH(comprovante_pagamento) > 0) AS tem_pagto, (LENGTH(comprovante_gasto) > 0) AS tem_gasto FROM ordens_servico ORDER BY id DESC");
 $vendasProdLista = $conn->query("SELECT id, data_venda, canal_venda, nome_produto, quantidade, valor_total, custo_total, lucro, observacao, (LENGTH(comprovante) > 0) AS tem_comp FROM vendas_produtos ORDER BY data_venda DESC, id DESC");
-$pecasOsLista    = $conn->query("SELECT u.*, o.cliente, o.modelo_moto, o.data_entrada FROM os_pecas_usadas u LEFT JOIN ordens_servico o ON o.id = u.os_id ORDER BY u.id DESC");
+$pecasOsLista    = $conn->query("SELECT u.*, e.valor_venda AS estoque_venda, o.cliente, o.modelo_moto, o.data_entrada FROM os_pecas_usadas u LEFT JOIN estoque_pecas e ON e.id = u.peca_id LEFT JOIN ordens_servico o ON o.id = u.os_id ORDER BY u.id DESC");
 ?>
 
 <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -306,14 +313,16 @@ $pecasOsLista    = $conn->query("SELECT u.*, o.cliente, o.modelo_moto, o.data_en
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>Data OS</th><th>OS / Cliente / Moto</th><th>Peça</th><th>Qtd.</th><th>Valor Contabilizado</th><th>Custo Estoque</th><th>Lucro Peça</th></tr>
+                <tr><th>Data OS</th><th>OS / Cliente / Moto</th><th>Peça</th><th>Qtd.</th><th>Valor de Venda</th><th>Custo Pago</th><th>Lucro Peça</th></tr>
             </thead>
             <tbody>
                 <?php if (!$pecasOsLista || $pecasOsLista->num_rows === 0): ?>
                     <tr><td colspan="7" style="text-align:center; color:#6b7280;">Nenhuma peça utilizada em ordens de serviço.</td></tr>
                 <?php endif; ?>
                 <?php while($po = $pecasOsLista->fetch_assoc()): 
-                    $vVendaItem = (float)$po['valor_venda_total'] > 0 ? (float)$po['valor_venda_total'] : (float)$po['valor_total'];
+                    $vVendaItem = (float)$po['valor_venda_total'] > 0
+                        ? (float)$po['valor_venda_total']
+                        : (((float)$po['estoque_venda'] > 0 ? (float)$po['estoque_venda'] : round((float)$po['valor_total'] * 2.30, 2)) * (int)$po['quantidade']);
                     $vCustoItem = (float)$po['valor_total'];
                     $vLucroItem = $vVendaItem - $vCustoItem;
                 ?>

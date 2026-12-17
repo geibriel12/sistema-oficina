@@ -2,16 +2,18 @@
 // Garante que as colunas suportem arquivos grandes sem truncar
 $conn->query("ALTER TABLE ordens_servico MODIFY comprovante_gasto LONGTEXT");
 $conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT");
+$conn->query("ALTER TABLE os_pecas_usadas ADD COLUMN IF NOT EXISTS valor_venda_total DECIMAL(10,2) DEFAULT 0");
 
 $msg = "";
 $erro = "";
 
-// 1. Utilizar peça do estoque da loja (contabilizando custo e preço de venda para o Adm)
+// 1. Utilizar peça do estoque da loja (gravando custo e valor de venda)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
-    $os_id   = (int)$_POST['os_id'];
-    $peca_id = (int)$_POST['peca_id'];
-    $qtd     = (int)$_POST['qtd'];
-    $mes     = date('Y-m');
+    $os_id     = (int)$_POST['os_id'];
+    $peca_id   = (int)$_POST['peca_id'];
+    $qtd       = (int)$_POST['qtd'];
+    $vendaForm = (float)str_replace(',', '.', $_POST['valor_venda_unit'] ?? '0');
+    $mes       = date('Y-m');
 
     $stmtP = $conn->prepare("SELECT * FROM estoque_pecas WHERE id = ?");
     $stmtP->bind_param("i", $peca_id);
@@ -20,7 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
 
     if ($p && $p['quantidade'] >= $qtd && $qtd > 0) {
         $custoUnit = (float)$p['valor_unitario'];
-        $vendaUnit = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round($custoUnit * 2.30, 2);
+        $vendaCad  = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round($custoUnit * 2.30, 2);
+        $vendaUnit = $vendaForm > 0 ? $vendaForm : $vendaCad;
 
         $totalPeca      = $custoUnit * $qtd;
         $totalVendaPeca = $vendaUnit * $qtd;
@@ -37,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
         $stmtUpdOS->bind_param("di", $totalPeca, $os_id);
         $stmtUpdOS->execute();
 
-        $msg = "Peça retirada do estoque da loja (Custo: " . formatarRS($totalPeca) . " | Venda: " . formatarRS($totalVendaPeca) . ") com sucesso!";
+        $msg = "Peça lançada! Custo: " . formatarRS($totalPeca) . " | Valor de Venda contabilizado: " . formatarRS($totalVendaPeca);
     } else {
         $erro = "Quantidade indisponível no estoque da loja!";
     }
@@ -154,17 +157,19 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
 
     <div style="background:#f1f2f6; padding:15px; border-radius:6px; margin-bottom:20px;">
         <h4>Utilizar Peça do Estoque da Loja (Opcional)</h4>
-        <form method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" class="grid-3">
+        <form method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" class="grid-4">
             <input type="hidden" name="adicionar_peca" value="1">
             <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
             <div>
                 <label>Peça Disponível no Estoque</label>
-                <select name="peca_id" required>
+                <select name="peca_id" required onchange="var opt=this.options[this.selectedIndex]; if(opt && opt.dataset.venda){ document.getElementById('inputVendaPecaOS').value = opt.dataset.venda; }">
                     <option value="">-- Selecione a peça --</option>
                     <?php while($p = $pecasDisponiveis->fetch_assoc()): 
                         $vVenda = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round((float)$p['valor_unitario'] * 2.30, 2);
                     ?>
-                        <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['nome_peca']) ?> (Disp: <?= $p['quantidade'] ?> | Venda: <?= formatarRS($vVenda) ?>)</option>
+                        <option value="<?= $p['id'] ?>" data-venda="<?= number_format($vVenda, 2, '.', '') ?>">
+                            <?= htmlspecialchars($p['nome_peca']) ?> (Disp: <?= $p['quantidade'] ?> | Venda: <?= formatarRS($vVenda) ?>)
+                        </option>
                     <?php endwhile; ?>
                 </select>
             </div>
@@ -172,18 +177,26 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <label>Quantidade</label>
                 <input type="number" name="qtd" value="1" min="1" required>
             </div>
+            <div>
+                <label>Valor de Venda Unit. (R$)</label>
+                <input type="number" step="0.01" id="inputVendaPecaOS" name="valor_venda_unit" required placeholder="0.00">
+            </div>
             <div style="display:flex; align-items:flex-end;">
                 <button type="submit" class="btn-laranja" style="width:100%;">Baixar do Estoque</button>
             </div>
         </form>
         <?php
-        $usadas = $conn->query("SELECT * FROM os_pecas_usadas WHERE os_id = " . (int)$selecionada['id']);
-        if ($usadas->num_rows > 0):
+        $usadas = $conn->query("SELECT u.*, e.valor_venda AS estoque_venda, e.valor_unitario AS estoque_custo FROM os_pecas_usadas u LEFT JOIN estoque_pecas e ON e.id = u.peca_id WHERE u.os_id = " . (int)$selecionada['id']);
+        if ($usadas && $usadas->num_rows > 0):
         ?>
         <small><strong>Peças retiradas do estoque da loja nesta moto:</strong></small>
         <ul style="margin:5px 0; font-size:0.9em;">
-            <?php while($u = $usadas->fetch_assoc()): ?>
-                <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> — Custo: <strong><?= formatarRS($u['valor_total']) ?></strong></li>
+            <?php while($u = $usadas->fetch_assoc()): 
+                $vVendaExibir = (float)$u['valor_venda_total'] > 0
+                    ? (float)$u['valor_venda_total']
+                    : (((float)$u['estoque_venda'] > 0 ? (float)$u['estoque_venda'] : round((float)$u['valor_total'] * 2.30, 2)) * (int)$u['quantidade']);
+            ?>
+                <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> — Custo: <strong><?= formatarRS($u['valor_total']) ?></strong> | Venda: <strong style="color:#15803d;"><?= formatarRS($vVendaExibir) ?></strong></li>
             <?php endwhile; ?>
         </ul>
         <?php endif; ?>
