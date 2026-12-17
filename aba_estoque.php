@@ -51,14 +51,17 @@ $pecas = $conn->query("SELECT * FROM estoque_pecas $sqlWhere ORDER BY nome_peca 
                 <th>Código</th>
                 <th>Peça</th>
                 <th>Qtd. Disponível</th>
-                <th>Valor Unitário</th>
+                <th>Custo Unitário</th>
+                <th>Valor de Venda</th>
             </tr>
         </thead>
         <tbody>
             <?php if ($pecas->num_rows === 0): ?>
-                <tr><td colspan="4" style="text-align:center; color:#6b7280;">Nenhuma peça encontrada com esse filtro.</td></tr>
+                <tr><td colspan="5" style="text-align:center; color:#6b7280;">Nenhuma peça encontrada com esse filtro.</td></tr>
             <?php endif; ?>
-            <?php while($p = $pecas->fetch_assoc()): ?>
+            <?php while($p = $pecas->fetch_assoc()): 
+                $vVenda = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : ((float)$p['valor_unitario'] * 2.30);
+            ?>
             <tr>
                 <td><strong><?= htmlspecialchars($p['codigo'] ?: '-') ?></strong></td>
                 <td><?= htmlspecialchars($p['nome_peca']) ?></td>
@@ -68,6 +71,7 @@ $pecas = $conn->query("SELECT * FROM estoque_pecas $sqlWhere ORDER BY nome_peca 
                     </span>
                 </td>
                 <td><?= formatarRS($p['valor_unitario']) ?></td>
+                <td style="color:#059669;"><strong><?= formatarRS($vVenda) ?></strong></td>
             </tr>
             <?php endwhile; ?>
         </tbody>

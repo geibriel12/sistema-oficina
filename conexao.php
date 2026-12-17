@@ -51,8 +51,10 @@ $conn->query("CREATE TABLE IF NOT EXISTS estoque_pecas (
     codigo VARCHAR(50),
     nome_peca VARCHAR(150),
     quantidade INT DEFAULT 0,
-    valor_unitario DECIMAL(10,2) DEFAULT 0
+    valor_unitario DECIMAL(10,2) DEFAULT 0,
+    valor_venda DECIMAL(10,2) DEFAULT 0
 )");
+$conn->query("ALTER TABLE estoque_pecas ADD COLUMN IF NOT EXISTS valor_venda DECIMAL(10,2) DEFAULT 0");
 
 // 3. Peças usadas na OS
 $conn->query("CREATE TABLE IF NOT EXISTS os_pecas_usadas (
@@ -62,8 +64,10 @@ $conn->query("CREATE TABLE IF NOT EXISTS os_pecas_usadas (
     nome_peca VARCHAR(150),
     quantidade INT,
     valor_total DECIMAL(10,2),
+    valor_venda_total DECIMAL(10,2) DEFAULT 0,
     mes_referencia VARCHAR(7)
 )");
+$conn->query("ALTER TABLE os_pecas_usadas ADD COLUMN IF NOT EXISTS valor_venda_total DECIMAL(10,2) DEFAULT 0");
 
 // 4. Montagens de Lotes
 $conn->query("CREATE TABLE IF NOT EXISTS montagens (
@@ -145,6 +149,19 @@ $conn->query("CREATE TABLE IF NOT EXISTS vendas_produtos (
     mes_referencia VARCHAR(7),
     data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
+
+// 10. Custos de Pós-Venda (Oficina)
+$conn->query("CREATE TABLE IF NOT EXISTS pos_venda_gastos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    data_gasto DATE,
+    cliente_moto VARCHAR(150),
+    descricao VARCHAR(255),
+    valor DECIMAL(10,2) DEFAULT 0,
+    comprovante LONGTEXT,
+    mes_referencia VARCHAR(7),
+    data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
+)");
+
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS cor_moto VARCHAR(50) DEFAULT ''");
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS status_estoque VARCHAR(30) DEFAULT 'Disponível'");
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS nota_img1 LONGTEXT");
@@ -154,7 +171,9 @@ $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamen
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
 $conn->query("ALTER TABLE vendas_motos MODIFY COLUMN comprovante LONGTEXT");
-$conn->query("UPDATE vendas_motos SET total = valor WHERE total = 0 AND valor > 0");function formatarRS($v) {
+$conn->query("UPDATE vendas_motos SET total = valor WHERE total = 0 AND valor > 0");
+
+function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');
 }
 ?>

@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_venda_produ
     $pecaId    = (int)$_POST['peca_id'];
     $canal     = trim($_POST['canal_venda']);
     $qtd       = (int)$_POST['quantidade'];
-    $vendaUnit = (float)$_POST['valor_venda_unit'];
+    $vendaUnit = (float)str_replace(',', '.', $_POST['valor_venda_unit']);
     $obs       = trim($_POST['observacao'] ?? '');
     $mes       = date('Y-m', strtotime($dataVenda));
 
@@ -22,6 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_venda_produ
         $erro = "Quantidade indisponível! Estoque atual: " . $produto['quantidade'] . " un.";
     } else {
         $custoUnit  = (float)$produto['valor_unitario'];
+        if ($vendaUnit <= 0) {
+            $vendaUnit = (float)$produto['valor_venda'] > 0 ? (float)$produto['valor_venda'] : round($custoUnit * 2.30, 2);
+        }
         $custoTotal = $custoUnit * $qtd;
         $valorTotal = $vendaUnit * $qtd;
         $lucro      = $valorTotal - $custoTotal;
@@ -33,12 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_venda_produ
             $comprovanteBase64 = "data:$tipo;base64,$dados";
         }
 
-        // 1. Diminui apenas o estoque
         $stmtUpd = $conn->prepare("UPDATE estoque_pecas SET quantidade = quantidade - ? WHERE id = ?");
         $stmtUpd->bind_param("ii", $qtd, $pecaId);
         $stmtUpd->execute();
 
-        // 2. Registra a venda na tabela vendas_produtos
         $stmtIns = $conn->prepare("INSERT INTO vendas_produtos 
             (data_venda, peca_id, codigo_produto, nome_produto, canal_venda, quantidade, valor_custo_unit, valor_venda_unit, custo_total, valor_total, lucro, comprovante, observacao, mes_referencia) 
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -71,7 +72,7 @@ $historicoVendas = $conn->query("SELECT * FROM vendas_produtos ORDER BY data_ven
 
 <div class="card">
     <h2>🛒 Vender Produto (Baixa Direta no Estoque)</h2>
-    <p style="color:#6b7280; font-size:0.9em; margin-top:-6px;">Selecione um item disponível no estoque, informe o canal e o valor de venda. O estoque será descontado automaticamente.</p>
+    <p style="color:#6b7280; font-size:0.9em; margin-top:-6px;">Ao selecionar o item, o preço de venda cadastrado é preenchido automaticamente e o lucro é calculado sobre o valor vendido.</p>
 
     <?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
     <?php if($erro): ?><div class="alerta-erro"><?= $erro ?></div><?php endif; ?>
@@ -93,12 +94,14 @@ $historicoVendas = $conn->query("SELECT * FROM vendas_produtos ORDER BY data_ven
             </div>
             <div>
                 <label>Produto Disponível em Estoque</label>
-                <select name="peca_id" required>
+                <select name="peca_id" id="selectProdutoVenda" required onchange="var opt=this.options[this.selectedIndex]; if(opt && opt.dataset.venda){ document.getElementById('inputValorVendaUnit').value = opt.dataset.venda; }">
                     <option value="">-- Selecione o produto --</option>
-                    <?php while($p = $produtosDisponiveis->fetch_assoc()): ?>
-                        <option value="<?= $p['id'] ?>">
+                    <?php while($p = $produtosDisponiveis->fetch_assoc()): 
+                        $vVenda = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round((float)$p['valor_unitario'] * 2.30, 2);
+                    ?>
+                        <option value="<?= $p['id'] ?>" data-venda="<?= number_format($vVenda, 2, '.', '') ?>">
                             <?= $p['codigo'] ? '[' . htmlspecialchars($p['codigo']) . '] ' : '' ?>
-                            <?= htmlspecialchars($p['nome_peca']) ?> — Disp: <?= $p['quantidade'] ?> un. (Custo: <?= formatarRS($p['valor_unitario']) ?>)
+                            <?= htmlspecialchars($p['nome_peca']) ?> — Disp: <?= $p['quantidade'] ?> un. | Venda: <?= formatarRS($vVenda) ?>
                         </option>
                     <?php endwhile; ?>
                 </select>
@@ -112,7 +115,7 @@ $historicoVendas = $conn->query("SELECT * FROM vendas_produtos ORDER BY data_ven
             </div>
             <div>
                 <label>Valor de Venda Unitário (R$)</label>
-                <input type="number" step="0.01" name="valor_venda_unit" required placeholder="0.00">
+                <input type="number" step="0.01" id="inputValorVendaUnit" name="valor_venda_unit" required placeholder="0.00">
             </div>
             <div>
                 <label>Anexar Comprovante (Imagem/PDF)</label>
@@ -139,7 +142,7 @@ $historicoVendas = $conn->query("SELECT * FROM vendas_produtos ORDER BY data_ven
                 <th>Produto</th>
                 <th>Qtd.</th>
                 <th>Total Venda</th>
-                <th>Custo Estoque</th>
+                <th>Custo Pago</th>
                 <th>Lucro</th>
                 <th>Comprovante</th>
             </tr>

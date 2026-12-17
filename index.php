@@ -42,6 +42,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         <a href="?aba=montagens" class="menu-link <?= $aba==='montagens'?'ativo':'' ?>">Montagem de Lotes</a>
         <a href="?aba=estoque" class="menu-link <?= $aba==='estoque'?'ativo':'' ?>">Estoque de Peças</a>
         <a href="?aba=vendas_produtos" class="menu-link <?= $aba==='vendas_produtos'?'ativo':'' ?>">Venda de Produtos</a>
+        <a href="?aba=pos_venda" class="menu-link <?= $aba==='pos_venda'?'ativo':'' ?>">Pós-Venda</a>
 
         <div class="menu-titulo">Gestão</div>
         <a href="?aba=adm" class="menu-link <?= $aba==='adm'?'ativo':'' ?>">Administração</a>
@@ -58,7 +59,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
 <main class="conteudo">
     <div class="card" style="background:#16171a; color:#fff; border-top:4px solid #d90429;">
         <h2 style="margin:0; color:#fff;">G3 Motos — Gestão de Oficina</h2>
-        <small style="color:#9ca3af;">Controle de recepção, fila técnica, montagem de lotes e peças</small>
+        <small style="color:#9ca3af;">Controle de recepção, fila técnica, montagem de lotes, peças e pós-venda</small>
     </div>
 
     <?php
@@ -70,6 +71,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         elseif ($aba === 'montagens') include 'aba_montagens.php';
         elseif ($aba === 'estoque') include 'aba_estoque.php';
         elseif ($aba === 'vendas_produtos') include 'aba_vendas_produtos.php';
+        elseif ($aba === 'pos_venda') include 'aba_pos_venda.php';
         elseif ($aba === 'adm') include 'aba_adm.php';
     }
     ?>
