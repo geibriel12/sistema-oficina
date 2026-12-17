@@ -1,4 +1,5 @@
 <?php
+// Trava de senha administrativa
 if (isset($_POST['senha_adm_motos'])) {
     if ($_POST['senha_adm_motos'] === 'Hadade') {
         $_SESSION['adm_motos_liberado'] = true;
@@ -14,7 +15,8 @@ if (isset($_GET['bloquear_adm'])) {
 }
 
 if (empty($_SESSION['adm_motos_liberado'])):
-?><div class="card" style="max-width:400px; margin: 70px auto; text-align:center; border-top: 4px solid #d90429;">
+?>
+<div class="card" style="max-width:400px; margin: 70px auto; text-align:center; border-top: 4px solid #d90429;">
     <h2>Acesso Restrito — Adm Loja</h2>
     <p style="color:#6b7280; font-size:0.9em;">Informe a senha administrativa para lançar ou editar vendas e estoque.</p>
     <?php if (!empty($erroSenha)): ?><div class="alerta-erro"><?= $erroSenha ?></div><?php endif; ?>
@@ -242,6 +244,7 @@ if ($listaMotos) {
     .filtros-adm-barra { grid-template-columns: 1fr; }
 }
 </style>
+
 <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <div>
         <h2 style="margin:0;">Painel Administrativo — Lançamentos e Edição</h2>
@@ -249,14 +252,16 @@ if ($listaMotos) {
     </div>
     <a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>&bloquear_adm=1" class="btn" style="background:#e5e7eb; color:#111;">Bloquear Adm</a>
 </div>
+
 <?php if ($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
+
 <div class="card" style="border-top:4px solid #10b981;">
     <div class="cabecalho-colapsavel">
         <div>
             <h3 style="margin:0;">Lançar Nova Venda de Moto</h3>
             <small style="color:#64748b;">Registrar venda na planilha e dar baixa automática no estoque</small>
         </div>
-        <button type="button" class="btn-ver-secao" onclick="toggleSecaoAdm('secLancarVenda', this)">Exibir</button>
+        <button type="button" class="btn-ver-secao" onclick="var el=document.getElementById('secLancarVenda'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">Exibir</button>
     </div>
 
     <div id="secLancarVenda" style="display:none; margin-top:16px; border-top:1px solid #e2e8f0; padding-top:16px;">
@@ -397,7 +402,7 @@ if ($listaMotos) {
             <h3 style="margin:0;">Planilha de Vendas Lançadas — Editar / Excluir (<?= count($arrayVendasAdm) ?> registros)</h3>
             <small style="color:#64748b;">Visualize, filtre, edite ou exclua qualquer venda já registrada no sistema</small>
         </div>
-        <button type="button" class="btn-ver-secao" id="btnToggleSecVendas" onclick="toggleSecaoAdm('secVendasLancadas', this)">
+        <button type="button" class="btn-ver-secao" id="btnToggleSecVendas" onclick="var el=document.getElementById('secVendasLancadas'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">
             <?= $secaoAbertaInicial === 'secVendasLancadas' ? 'Ocultar' : 'Exibir' ?>
         </button>
     </div>
@@ -437,7 +442,7 @@ if ($listaMotos) {
                 <?php endforeach; ?>
             </select>
 
-            <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:7px 12px;" onclick="limparFiltrosAdmVendas()">Limpar</button>
+            <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:7px 12px;" onclick="document.getElementById('admFiltroBusca').value=''; document.getElementById('admFiltroMes').value=''; document.getElementById('admFiltroVendedor').value=''; document.getElementById('admFiltroBanco').value=''; filtrarVendasAdm();">Limpar</button>
         </div>
 
         <div class="excel-wrap" style="max-height: 520px; overflow-y: auto;">
@@ -523,7 +528,8 @@ if ($listaMotos) {
                                     <?php if (!empty($comp) && strpos($comp, 'http') === 0): ?>
                                         <a href="<?= htmlspecialchars($comp) ?>" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.75em;">Ver</a>
                                     <?php elseif (!empty($comp)): ?>
-                                        <a href="ver_anexo_moto.php?id=<?= $v['id'] ?>&tipo=comp" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.75em;">Ver</a>
+                                        <div class="card" style="border-top:4px solid #2563eb;">
+                                            <a href="ver_anexo_moto.php?id=<?= $v['id'] ?>&tipo=comp" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.75em;">Ver</a>
                                     <?php endif; ?>
                                     <input form="<?= $fid ?>" type="file" name="novo_comprovante" accept="image/*,.pdf" style="width:95px; font-size:0.75em;">
                                 </div>
@@ -540,13 +546,12 @@ if ($listaMotos) {
         </div>
     </div>
 </div>
-                            <div class="card" style="border-top:4px solid #2563eb;">
     <div class="cabecalho-colapsavel">
         <div>
             <h3 style="margin:0;">Entrada de Estoque — Leitura Automática de Nota ou Manual</h3>
             <small style="color:#64748b;">Cadastrar motos novas via foto/print da Nota Fiscal ou preenchimento manual</small>
         </div>
-        <button type="button" class="btn-ver-secao" onclick="toggleSecaoAdm('secEntradaEstoque', this)">Exibir</button>
+        <button type="button" class="btn-ver-secao" onclick="var el=document.getElementById('secEntradaEstoque'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">Exibir</button>
     </div>
 
     <div id="secEntradaEstoque" style="display:none; margin-top:16px; border-top:1px solid #e2e8f0; padding-top:16px;">
@@ -603,7 +608,7 @@ if ($listaMotos) {
             <h3 style="margin:0;">Gerenciar / Editar Estoque de Motos (<?= count($arrayMotosAdm) ?> motos)</h3>
             <small style="color:#64748b;">Consultar, filtrar, editar dados ou alterar status (Disponível / Vendida)</small>
         </div>
-        <button type="button" class="btn-ver-secao" onclick="toggleSecaoAdm('secListaEstoque', this)">
+        <button type="button" class="btn-ver-secao" onclick="var el=document.getElementById('secListaEstoque'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">
             <?= $secaoAbertaInicial === 'secListaEstoque' ? 'Ocultar' : 'Exibir' ?>
         </button>
     </div>
@@ -657,22 +662,115 @@ if ($listaMotos) {
                                 <select form="<?= $fid ?>" name="status_estoque">
                                     <option value="Disponível" <?= $m['status_estoque']==='Disponível'?'selected':'' ?>>Disponível</option>
                                     <option value="Vendida" <?= $m['status_estoque']==='Vendida'?'selected':'' ?>>Vendida</option>
-</select>
-</td>
-<td>
-<?php if ($m['tem_n1']): ?><a href="ver_anexo_moto.php?id=<?= $m['id'] ?>&tipo=nota1" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.78em;">Nota 1</a><?php endif; ?>
-<?php if ($m['tem_n2']): ?><a href="ver_anexo_moto.php?id=<?= $m['id'] ?>&tipo=nota2" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.78em;">Nota 2</a><?php endif; ?>
-</td>
-<td style="white-space:nowrap;">
-<button form="<?= $fid ?>" type="submit" class="btn btn-verde" style="padding:4px 8px; font-size:0.78em;">Salvar</button>
-<a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>&excluir_moto=<?= $m['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Excluir esta moto?')">X</a>
-</td>
-</tr>
-<?php endforeach; ?>
-<?php endif; ?>
-</tbody>
-</table>
+                                </select>
+                            </td>
+                            <td>
+                                <?php if ($m['tem_n1']): ?><a href="ver_anexo_moto.php?id=<?= $m['id'] ?>&tipo=nota1" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.78em;">Nota 1</a><?php endif; ?>
+                                <?php if ($m['tem_n2']): ?><a href="ver_anexo_moto.php?id=<?= $m['id'] ?>&tipo=nota2" target="_blank" class="btn btn-azul" style="padding:3px 6px; font-size:0.78em;">Nota 2</a><?php endif; ?>
+                            </td>
+                            <td style="white-space:nowrap;">
+                                <button form="<?= $fid ?>" type="submit" class="btn btn-verde" style="padding:4px 8px; font-size:0.78em;">Salvar</button>
+                                <a href="loja.php?aba=adm<?= $queryPeriodoUrl ?>&excluir_moto=<?= $m['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Excluir esta moto?')">X</a>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
-</div>
-</div>
- 
+<script>
+window.mapaMotos = <?= json_encode($mapaMotos) ?>;
+
+window.filtrarVendasAdm = function() {
+    const busca = document.getElementById('admFiltroBusca').value.toLowerCase().trim();
+    const mes   = document.getElementById('admFiltroMes').value;
+    const vend  = document.getElementById('admFiltroVendedor').value;
+    const banco = document.getElementById('admFiltroBanco').value;
+
+    document.querySelectorAll('.linha-adm-venda').forEach(tr => {
+        const okBusca = !busca || (tr.getAttribute('data-busca') || '').includes(busca);
+        const okMes   = !mes   || (tr.getAttribute('data-mes') || '') === mes;
+        const okVend  = !vend  || (tr.getAttribute('data-vendedor') || '') === vend;
+        const okBanco = !banco || (tr.getAttribute('data-banco') || '') === banco;
+        tr.style.display = (okBusca && okMes && okVend && okBanco) ? '' : 'none';
+    });
+};
+
+window.filtrarEstoqueAdm = function() {
+    const busca  = document.getElementById('admFiltroBuscaMoto').value.toLowerCase().trim();
+    const status = document.getElementById('admFiltroStatusMoto').value;
+
+    document.querySelectorAll('.linha-adm-moto').forEach(tr => {
+        const okBusca  = !busca  || (tr.getAttribute('data-busca') || '').includes(busca);
+        const okStatus = !status || (tr.getAttribute('data-status') || '') === status;
+        tr.style.display = (okBusca && okStatus) ? '' : 'none';
+    });
+};
+
+window.preencherModeloVenda = function(chassi) {
+    const c = chassi.trim().toUpperCase();
+    if (window.mapaMotos[c]) {
+        document.getElementById('vendaModelo').value = window.mapaMotos[c];
+    }
+};
+
+window.somarTotalVenda = function() {
+    const v = parseFloat(document.getElementById('vValor').value) || 0;
+    const e = parseFloat(document.getElementById('vEmp').value) || 0;
+    const c = parseFloat(document.getElementById('vCap').value) || 0;
+    document.getElementById('vTotal').value = (v + e + c).toFixed(2);
+};
+
+window.carregarTesseract = function() {
+    return new Promise((resolve, reject) => {
+        if (window.Tesseract) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://jsdelivr.net';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+    });
+};
+
+window.lerNotaOCR = async function(input) {
+    const file = input.files.item(0);
+    if (!file) return;
+
+    const statusEl = document.getElementById('statusOCR');
+    statusEl.style.display = 'block';
+    statusEl.style.color = '#2563eb';
+    statusEl.textContent = 'Preparando leitor e analisando imagem da nota...';
+
+    try {
+        await window.carregarTesseract();
+        const { data: { text } } = await Tesseract.recognize(file, 'por');
+        const textoLimpo = text.toUpperCase();
+
+        const matchChassi = textoLimpo.match(/\b[A-HJ-NPR-Z0-9]{17}\b/);
+        if (matchChassi && !document.getElementById('campoChassi').value) {
+            document.getElementById('campoChassi').value = matchChassi.at(0);
+        }
+
+        const matchAno = textoLimpo.match(/\b(202[0-9]\/202[0-9]|202[4-9])\b/);
+        if (matchAno && !document.getElementById('campoAno').value) {
+            document.getElementById('campoAno').value = matchAno.at(0);
+        }
+
+        const modelos = ['SHI 175', 'JEF 170', 'SHI 170', 'STORM 200', 'JET 125', 'JET 50', 'PHOENIX', 'WORKER 125', 'WORKER 150', 'URBAN 150', 'FREE 150', 'IRON 250', 'TITANIUM 250'];
+        for (const mod of modelos) {
+            if (textoLimpo.includes(mod) && !document.getElementById('campoModelo').value) {
+                document.getElementById('campoModelo').value = mod;
+                break;
+            }
+        }
+
+        statusEl.style.color = '#16a34a';
+        statusEl.textContent = 'Leitura concluída! Confira ou complete os campos abaixo antes de salvar.';
+    } catch (e) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = 'Não foi possível ler automaticamente; preencha os campos manualmente.';
+    }
+};
+</script>

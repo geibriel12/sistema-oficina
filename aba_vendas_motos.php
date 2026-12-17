@@ -41,7 +41,6 @@ if ($resMod) {
         $dadosMod[] = ['nome' => $m['modelo_moto'], 'qtd' => $q];
     }
 }
-
 // Lista da planilha e dados únicos para os selects de filtro
 $vendasLista = $conn->query("SELECT id, data_venda, vendedor, modo_venda, chassi, modelo_moto, cliente, regiao, valor, valor_financiado, banco, forma_pagamento, moto_entrada, custo_emplacamento, custo_capacete, total, observacoes, cor_linha, comprovante FROM vendas_motos WHERE $condicaoPeriodo ORDER BY data_venda DESC, id DESC");
 
@@ -58,6 +57,7 @@ if ($vendasLista) {
 ksort($listaVendedores);
 ksort($listaBancos);
 ?>
+
 <style>
 .barra-toggle-secao {
     background: rgba(15, 23, 42, 0.72);
@@ -102,7 +102,6 @@ ksort($listaBancos);
 .kpi-pilula.azul { border-left-color: #2563eb; }
 .kpi-pilula span { font-size: 0.75em; color: #475569; font-weight: 700; text-transform: uppercase; }
 .kpi-pilula strong { font-size: 1em; color: #0f172a; }
-
 .graficos-flutuantes {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -201,13 +200,12 @@ table.tabela-leitura td {
     .barra-filtros-planilha { grid-template-columns: 1fr; }
 }
 </style>
-<!-- BOTÃO PARA EXIBIR/OCULTAR RESUMO E GRÁFICOS -->
 <div class="barra-toggle-secao">
     <div>
-        <strong style="font-size:0.95em;">📊 Indicadores e Gráficos de Desempenho</strong>
+        <strong style="font-size:0.95em;">Indicadores e Gráficos de Desempenho</strong>
         <span style="color:#94a3b8; font-size:0.82em; margin-left:8px;">(Vendidas: <?= (int)$resTot['qtd'] ?> | Estoque: <?= (int)$qtdEstoqueDisp ?>)</span>
     </div>
-    <button type="button" class="btn-toggle-ver" onclick="alternarBloco('blocoResumoGraficos', this)">Exibir</button>
+    <button type="button" class="btn-toggle-ver" onclick="var el=document.getElementById('blocoResumoGraficos'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">Exibir</button>
 </div>
 
 <div id="blocoResumoGraficos" style="display:none;">
@@ -278,7 +276,6 @@ table.tabela-leitura td {
         </div>
     </div>
 </div>
-<!-- 3. PLANILHA DE VENDAS (SEM COR NO VENDEDOR + FILTROS + COMPROVANTES) -->
 <div class="card-planilha-destaque">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <div>
@@ -293,9 +290,8 @@ table.tabela-leitura td {
         </div>
     </div>
 
-    <!-- BARRA DE FILTROS -->
     <div class="barra-filtros-planilha">
-        <input type="text" id="filtroBuscaVendas" placeholder="🔍 Filtrar por cliente, chassi, modelo ou região..." oninput="filtrarPlanilhaVendas()">
+        <input type="text" id="filtroBuscaVendas" placeholder="Filtrar por cliente, chassi, modelo ou região..." oninput="filtrarPlanilhaVendas()">
         
         <select id="filtroVendedorVendas" onchange="filtrarPlanilhaVendas()">
             <option value="">Todos os Vendedores</option>
@@ -317,7 +313,7 @@ table.tabela-leitura td {
             <option value="On-line">On-line</option>
         </select>
 
-        <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:7px 12px; font-size:0.85em;" onclick="limparFiltrosVendas()">Limpar</button>
+        <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:7px 12px; font-size:0.85em;" onclick="document.getElementById('filtroBuscaVendas').value=''; document.getElementById('filtroVendedorVendas').value=''; document.getElementById('filtroBancoVendas').value=''; document.getElementById('filtroModoVendas').value=''; filtrarPlanilhaVendas();">Limpar</button>
     </div>
 
     <div class="excel-wrap" style="max-height: 80vh; overflow-y: auto;">
@@ -405,21 +401,7 @@ table.tabela-leitura td {
     </div>
 </div>
 <script>
-function alternarBloco(idBloco, botao) {
-    const el = document.getElementById(idBloco);
-    if (!el) return;
-    if (el.style.display === 'none') {
-        el.style.display = 'block';
-        botao.textContent = 'Ocultar';
-        botao.style.background = '#475569';
-    } else {
-        el.style.display = 'none';
-        botao.textContent = 'Exibir';
-        botao.style.background = '#2563eb';
-    }
-}
-
-function filtrarPlanilhaVendas() {
+window.filtrarPlanilhaVendas = function() {
     const busca = document.getElementById('filtroBuscaVendas').value.toLowerCase().trim();
     const vend  = document.getElementById('filtroVendedorVendas').value;
     const banco = document.getElementById('filtroBancoVendas').value;
@@ -449,13 +431,5 @@ function filtrarPlanilhaVendas() {
 
     const cont = document.getElementById('contadorVendasFiltradas');
     if (cont) cont.textContent = visiveis;
-}
-
-function limparFiltrosVendas() {
-    document.getElementById('filtroBuscaVendas').value = '';
-    document.getElementById('filtroVendedorVendas').value = '';
-    document.getElementById('filtroBancoVendas').value = '';
-    document.getElementById('filtroModoVendas').value = '';
-    filtrarPlanilhaVendas();
-}
+};
 </script>
