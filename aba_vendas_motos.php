@@ -1,5 +1,5 @@
 <?php
-// Atualização rápida apenas da cor da linha
+// Atualização silenciosa da cor da linha via Fetch (sem recarregar a página)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['atualizar_cor_linha'])) {
     $id       = (int)$_POST['id_venda'];
     $corLinha = $_POST['cor_linha'] ?? 'branco';
@@ -7,6 +7,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['atualizar_cor_linha']
     $stmt = $conn->prepare("UPDATE vendas_motos SET cor_linha = ? WHERE id = ?");
     $stmt->bind_param("si", $corLinha, $id);
     $stmt->execute();
+
+    if (isset($_POST['ajax'])) {
+        exit('OK');
+    }
 }
 
 // Indicadores do período selecionado
@@ -41,6 +45,7 @@ if ($resMod) {
         $dadosMod[] = ['nome' => $m['modelo_moto'], 'qtd' => $q];
     }
 }
+
 // Lista da planilha e dados únicos para os selects de filtro
 $vendasLista = $conn->query("SELECT id, data_venda, vendedor, modo_venda, chassi, modelo_moto, cliente, regiao, valor, valor_financiado, banco, forma_pagamento, moto_entrada, custo_emplacamento, custo_capacete, total, observacoes, cor_linha, comprovante FROM vendas_motos WHERE $condicaoPeriodo ORDER BY data_venda DESC, id DESC");
 
@@ -57,32 +62,7 @@ if ($vendasLista) {
 ksort($listaVendedores);
 ksort($listaBancos);
 ?>
-
 <style>
-.barra-toggle-secao {
-    background: rgba(15, 23, 42, 0.72);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px;
-    padding: 10px 16px;
-    margin-bottom: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: #fff;
-}
-.btn-toggle-ver {
-    background: #2563eb;
-    color: #fff;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 6px;
-    font-size: 0.85em;
-    font-weight: 700;
-    cursor: pointer;
-}
-.btn-toggle-ver:hover { background: #1d4ed8; }
-
 .kpi-barra-fina {
     display: flex;
     gap: 10px;
@@ -109,10 +89,10 @@ ksort($listaBancos);
     margin-bottom: 12px;
 }
 .grafico-box {
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(15, 23, 42, 0.72);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 10px;
     padding: 10px 14px;
 }
@@ -156,7 +136,6 @@ ksort($listaBancos);
     text-overflow: ellipsis;
     max-width: 85px;
 }
-
 .card-planilha-destaque {
     background: #ffffff;
     border-radius: 10px;
@@ -184,13 +163,21 @@ ksort($listaBancos);
 table.tabela-leitura td {
     padding: 7px 10px;
     font-size: 0.9em;
-    color: #1e293b;
+    color: #0f172a;
+    transition: background-color 0.15s ease;
 }
+/* Cores mais fortes e marcadas para as linhas */
+table.excel-table tr.cor-branco { background-color: #ffffff !important; }
+table.excel-table tr.cor-verde { background-color: #86efac !important; }
+table.excel-table tr.cor-amarelo { background-color: #fde047 !important; }
+table.excel-table tr.cor-vermelho { background-color: #fca5a5 !important; }
+table.excel-table tr.cor-azul { background-color: #93c5fd !important; }
+
 .select-cor-mini {
     padding: 2px 4px !important;
     min-width: 48px !important;
     font-size: 0.85em !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid #94a3b8 !important;
     border-radius: 4px;
     background: #fff !important;
     cursor: pointer;
@@ -200,15 +187,8 @@ table.tabela-leitura td {
     .barra-filtros-planilha { grid-template-columns: 1fr; }
 }
 </style>
-<div class="barra-toggle-secao">
-    <div>
-        <strong style="font-size:0.95em;">Indicadores e Gráficos de Desempenho</strong>
-        <span style="color:#94a3b8; font-size:0.82em; margin-left:8px;">(Vendidas: <?= (int)$resTot['qtd'] ?> | Estoque: <?= (int)$qtdEstoqueDisp ?>)</span>
-    </div>
-    <button type="button" class="btn-toggle-ver" onclick="var el=document.getElementById('blocoResumoGraficos'); if(el.style.display==='none'){el.style.display='block';this.textContent='Ocultar';this.style.background='#475569';}else{el.style.display='none';this.textContent='Exibir';this.style.background='#2563eb';}">Exibir</button>
-</div>
 
-<div id="blocoResumoGraficos" style="display:none;">
+<div id="blocoResumoGraficos">
     <div class="kpi-barra-fina">
         <div class="kpi-pilula">
             <span>Motos Vendidas (<?= htmlspecialchars($textoPeriodo) ?>):</span>
@@ -283,10 +263,10 @@ table.tabela-leitura td {
             <small style="color:#64748b;">Exibindo <strong id="contadorVendasFiltradas"><?= count($registrosVendas) ?></strong> registro(s). Para lançar ou alterar dados, acesse <strong>Administração</strong>.</small>
         </div>
         <div style="font-size:0.75em; display:flex; gap:6px; flex-wrap:wrap;">
-            <span class="badge" style="background:#dcfce7; color:#166534;">Conferido</span>
-            <span class="badge" style="background:#fef9c3; color:#854d0e;">Pendente</span>
-            <span class="badge" style="background:#dbeafe; color:#1e40af;">Documentação</span>
-            <span class="badge" style="background:#fee2e2; color:#991b1b;">Atenção</span>
+            <span class="badge" style="background:#86efac; color:#14532d;">Conferido</span>
+            <span class="badge" style="background:#fde047; color:#713f12;">Pendente</span>
+            <span class="badge" style="background:#93c5fd; color:#1e3a8a;">Documentação</span>
+            <span class="badge" style="background:#fca5a5; color:#7f1d1d;">Atenção</span>
         </div>
     </div>
 
@@ -345,22 +325,17 @@ table.tabela-leitura td {
                     <tr><td colspan="18" style="text-align:center; padding:24px; color:#6b7280;">Nenhuma venda registrada neste período.</td></tr>
                 <?php else: ?>
                     <?php foreach ($registrosVendas as $v): 
-                        $fid = "form_cor_" . $v['id'];
                         $classeCor = "cor-" . ($v['cor_linha'] ?: 'branco');
                         $comp = trim($v['comprovante'] ?? '');
                         $textoBusca = mb_strtolower($v['cliente'] . ' ' . $v['chassi'] . ' ' . $v['modelo_moto'] . ' ' . $v['regiao'] . ' ' . $v['observacoes']);
                     ?>
-                    <tr class="<?= $classeCor ?> linha-venda-item"
+                    <tr id="linha-venda-<?= $v['id'] ?>" class="<?= $classeCor ?> linha-venda-item"
                         data-busca="<?= htmlspecialchars($textoBusca) ?>"
                         data-vendedor="<?= htmlspecialchars(trim($v['vendedor'])) ?>"
                         data-banco="<?= htmlspecialchars(trim($v['banco'])) ?>"
                         data-modo="<?= htmlspecialchars(trim($v['modo_venda'])) ?>">
                         <td>
-                            <form id="<?= $fid ?>" method="POST" action="loja.php?aba=vendas<?= $queryPeriodoUrl ?>">
-                                <input type="hidden" name="atualizar_cor_linha" value="1">
-                                <input type="hidden" name="id_venda" value="<?= $v['id'] ?>">
-                            </form>
-                            <select form="<?= $fid ?>" name="cor_linha" class="select-cor-mini" onchange="this.form.submit()" title="Cor da linha">
+                            <select class="select-cor-mini" onchange="alterarCorLinhaDireto(<?= $v['id'] ?>, this.value)" title="Cor da linha">
                                 <option value="branco" <?= $v['cor_linha']==='branco'?'selected':'' ?>>⬜</option>
                                 <option value="verde" <?= $v['cor_linha']==='verde'?'selected':'' ?>>🟩</option>
                                 <option value="amarelo" <?= $v['cor_linha']==='amarelo'?'selected':'' ?>>🟨</option>
@@ -390,7 +365,7 @@ table.tabela-leitura td {
                             <?php elseif (!empty($comp)): ?>
                                 <a href="ver_anexo_moto.php?id=<?= $v['id'] ?>&tipo=comp" target="_blank" class="btn btn-azul" style="padding:3px 8px; font-size:0.8em;">Ver Anexo</a>
                             <?php else: ?>
-                                <span style="color:#94a3b8; font-size:0.85em;">Sem anexo</span>
+                                <span style="color:#64748b; font-size:0.85em;">Sem anexo</span>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -400,7 +375,27 @@ table.tabela-leitura td {
         </table>
     </div>
 </div>
+
 <script>
+window.alterarCorLinhaDireto = function(idVenda, novaCor) {
+    const tr = document.getElementById('linha-venda-' + idVenda);
+    if (tr) {
+        tr.classList.remove('cor-branco', 'cor-verde', 'cor-amarelo', 'cor-vermelho', 'cor-azul');
+        tr.classList.add('cor-' + novaCor);
+    }
+
+    const dados = new FormData();
+    dados.append('atualizar_cor_linha', '1');
+    dados.append('ajax', '1');
+    dados.append('id_venda', idVenda);
+    dados.append('cor_linha', novaCor);
+
+    fetch('loja.php?aba=vendas<?= $queryPeriodoUrl ?>', {
+        method: 'POST',
+        body: dados
+    });
+};
+
 window.filtrarPlanilhaVendas = function() {
     const busca = document.getElementById('filtroBuscaVendas').value.toLowerCase().trim();
     const vend  = document.getElementById('filtroVendedorVendas').value;

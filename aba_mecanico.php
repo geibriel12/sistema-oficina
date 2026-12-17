@@ -6,7 +6,7 @@ $conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT")
 $msg = "";
 $erro = "";
 
-// 1. Utilizar peça do estoque da loja (opcional)
+// 1. Utilizar peça do estoque da loja (contabilizando custo e preço de venda para o Adm)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
     $os_id   = (int)$_POST['os_id'];
     $peca_id = (int)$_POST['peca_id'];
@@ -19,21 +19,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
     $p = $stmtP->get_result()->fetch_assoc();
 
     if ($p && $p['quantidade'] >= $qtd && $qtd > 0) {
-        $totalPeca = (float)$p['valor_unitario'] * $qtd;
+        $custoUnit = (float)$p['valor_unitario'];
+        $vendaUnit = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round($custoUnit * 2.30, 2);
+
+        $totalPeca      = $custoUnit * $qtd;
+        $totalVendaPeca = $vendaUnit * $qtd;
 
         $stmtUpdEst = $conn->prepare("UPDATE estoque_pecas SET quantidade = quantidade - ? WHERE id = ?");
         $stmtUpdEst->bind_param("ii", $qtd, $peca_id);
         $stmtUpdEst->execute();
 
-        $stmtIns = $conn->prepare("INSERT INTO os_pecas_usadas (os_id, peca_id, nome_peca, quantidade, valor_total, mes_referencia) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmtIns->bind_param("iisids", $os_id, $peca_id, $p['nome_peca'], $qtd, $totalPeca, $mes);
+        $stmtIns = $conn->prepare("INSERT INTO os_pecas_usadas (os_id, peca_id, nome_peca, quantidade, valor_total, valor_venda_total, mes_referencia) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmtIns->bind_param("iisidds", $os_id, $peca_id, $p['nome_peca'], $qtd, $totalPeca, $totalVendaPeca, $mes);
         $stmtIns->execute();
 
         $stmtUpdOS = $conn->prepare("UPDATE ordens_servico SET custo_pecas_estoque = custo_pecas_estoque + ? WHERE id = ?");
         $stmtUpdOS->bind_param("di", $totalPeca, $os_id);
         $stmtUpdOS->execute();
 
-        $msg = "Peça retirada do estoque da loja (" . formatarRS($totalPeca) . ") com sucesso!";
+        $msg = "Peça retirada do estoque da loja (Custo: " . formatarRS($totalPeca) . " | Venda: " . formatarRS($totalVendaPeca) . ") com sucesso!";
     } else {
         $erro = "Quantidade indisponível no estoque da loja!";
     }
@@ -55,7 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
     $pathGasto = $atual['comprovante_gasto'] ?? '';
     $pathPagto = $atual['comprovante_pagamento'] ?? '';
 
-    // Verifica erro de upload se o usuário selecionou arquivo
     if (isset($_FILES['foto_gasto']) && $_FILES['foto_gasto']['error'] !== UPLOAD_ERR_NO_FILE) {
         if ($_FILES['foto_gasto']['error'] === UPLOAD_ERR_OK && !empty($_FILES['foto_gasto']['tmp_name'])) {
             $tipo = $_FILES['foto_gasto']['type'] ?: 'image/jpeg';
@@ -90,7 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
         $erro .= "Erro ao gravar no banco: " . $stmt->error;
     }
 }
-
 $fila = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, km_chegada, status FROM ordens_servico ORDER BY FIELD(status, 'Na Fila', 'Concluído'), id ASC");
 
 $selecionada = null;
@@ -104,11 +106,12 @@ if (isset($_GET['id'])) {
 
 $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade > 0 ORDER BY nome_peca ASC");
 ?>
+
 <?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
 <?php if($erro): ?><div class="alerta-erro"><?= $erro ?></div><?php endif; ?>
 
 <div class="card">
-    <h2>🔧 Fila de Atendimento (Por Ordem de Chegada)</h2>
+    <h2>Fila de Atendimento (Por Ordem de Chegada)</h2>
     <p style="color:#57606f; font-size:0.9em;">Clique em um cliente abaixo para abrir o laudo, lançar peças e anexar comprovantes.</p>
     <div style="overflow-x:auto;">
         <table>
@@ -130,7 +133,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                     <td><strong><?= htmlspecialchars($f['cliente']) ?></strong><br><?= htmlspecialchars($f['modelo_moto']) ?></td>
                     <td>Placa: <strong><?= htmlspecialchars($f['chassi']) ?></strong><br><small>KM: <?= htmlspecialchars($f['km_chegada']) ?></small></td>
                     <td><span class="badge <?= $f['status']==='Concluído'?'bg-concluido':'bg-fila' ?>"><?= $f['status'] ?></span></td>
-                    <td><a href="?aba=mecanico&id=<?= $f['id'] ?>" class="btn btn-azul">🔍 Abrir Moto</a></td>
+                    <td><a href="?aba=mecanico&id=<?= $f['id'] ?>" class="btn btn-azul">Abrir Moto</a></td>
                 </tr>
                 <?php endwhile; ?>
             </tbody>
@@ -143,14 +146,14 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
     $valMaoObraSalvo   = is_numeric($selecionada['desc_gasto_excedente']) ? (float)$selecionada['desc_gasto_excedente'] : max(0, (float)$selecionada['valor_servico'] - $valPecasForaSalvo);
 ?>
 <div class="card" style="border-top: 4px solid #0984e3;">
-    <h3>🏍️ Ficha Técnica: <?= htmlspecialchars($selecionada['modelo_moto']) ?> (Placa: <?= htmlspecialchars($selecionada['chassi']) ?>)</h3>
+    <h3>Ficha Técnica: <?= htmlspecialchars($selecionada['modelo_moto']) ?> (Placa: <?= htmlspecialchars($selecionada['chassi']) ?>)</h3>
     <p><strong>Cliente:</strong> <?= htmlspecialchars($selecionada['cliente']) ?> | <strong>KM Chegada:</strong> <?= htmlspecialchars($selecionada['km_chegada']) ?> | <strong>Valor Total do Serviço:</strong> <?= formatarRS($selecionada['valor_servico']) ?></p>
     <div style="background:#f8f9fa; padding:10px; border-left:4px solid #f39c12; margin-bottom:15px;">
         <strong>Demanda enviada pelo Vendedor:</strong><br><?= nl2br(htmlspecialchars($selecionada['demanda_vendedor'])) ?>
     </div>
 
     <div style="background:#f1f2f6; padding:15px; border-radius:6px; margin-bottom:20px;">
-        <h4> Utilizar Peça do Estoque da Loja (Opcional)</h4>
+        <h4>Utilizar Peça do Estoque da Loja (Opcional)</h4>
         <form method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" class="grid-3">
             <input type="hidden" name="adicionar_peca" value="1">
             <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
@@ -158,8 +161,10 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <label>Peça Disponível no Estoque</label>
                 <select name="peca_id" required>
                     <option value="">-- Selecione a peça --</option>
-                    <?php while($p = $pecasDisponiveis->fetch_assoc()): ?>
-                        <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['nome_peca']) ?> (Disp: <?= $p['quantidade'] ?> | <?= formatarRS($p['valor_unitario']) ?>)</option>
+                    <?php while($p = $pecasDisponiveis->fetch_assoc()): 
+                        $vVenda = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round((float)$p['valor_unitario'] * 2.30, 2);
+                    ?>
+                        <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['nome_peca']) ?> (Disp: <?= $p['quantidade'] ?> | Venda: <?= formatarRS($vVenda) ?>)</option>
                     <?php endwhile; ?>
                 </select>
             </div>
@@ -168,10 +173,9 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <input type="number" name="qtd" value="1" min="1" required>
             </div>
             <div style="display:flex; align-items:flex-end;">
-                <button type="submit" class="btn-laranja" style="width:100%;">➕ Baixar do Estoque</button>
+                <button type="submit" class="btn-laranja" style="width:100%;">Baixar do Estoque</button>
             </div>
         </form>
-
         <?php
         $usadas = $conn->query("SELECT * FROM os_pecas_usadas WHERE os_id = " . (int)$selecionada['id']);
         if ($usadas->num_rows > 0):
@@ -179,7 +183,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
         <small><strong>Peças retiradas do estoque da loja nesta moto:</strong></small>
         <ul style="margin:5px 0; font-size:0.9em;">
             <?php while($u = $usadas->fetch_assoc()): ?>
-                <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> — <strong><?= formatarRS($u['valor_total']) ?></strong></li>
+                <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> — Custo: <strong><?= formatarRS($u['valor_total']) ?></strong></li>
             <?php endwhile; ?>
         </ul>
         <?php endif; ?>
@@ -202,11 +206,11 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <input type="number" step="0.01" name="valor_mao_obra" value="<?= number_format($valMaoObraSalvo, 2, '.', '') ?>" placeholder="0.00">
             </div>
             <div>
-                <label>📸 Nota / Comprovante das Peças (Câmera ou Arquivo)</label>
+                <label>Nota / Comprovante das Peças (Câmera ou Arquivo)</label>
                 <input type="file" id="inputGasto" name="foto_gasto" accept="image/*,.pdf" onchange="otimizarImagem(this)">
                 <?php if(!empty($selecionada['tem_gasto'])): ?>
                     <div style="margin-top:4px;">
-                        <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=gasto" target="_blank" style="font-size:0.85em; color:#d90429; font-weight:bold;">✅ Nota Salva (Clique para ver)</a>
+                        <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=gasto" target="_blank" style="font-size:0.85em; color:#d90429; font-weight:bold;">Nota Salva (Clique para ver)</a>
                     </div>
                 <?php endif; ?>
             </div>
@@ -214,30 +218,29 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
 
         <div class="grid-2">
             <div>
-                <label> Comprovante de Pagamento do Cliente (Câmera ou Arquivo)</label>
+                <label>Comprovante de Pagamento do Cliente (Câmera ou Arquivo)</label>
                 <input type="file" id="inputPagto" name="foto_pagamento" accept="image/*,.pdf" onchange="otimizarImagem(this)">
                 <?php if(!empty($selecionada['tem_pagto'])): ?>
                     <div style="margin-top:4px;">
-                        <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=pagto" target="_blank" style="font-size:0.85em; color:#198754; font-weight:bold;">✅ Comprovante Salvo (Clique para ver)</a>
+                        <a href="ver_anexo.php?id=<?= $selecionada['id'] ?>&tipo=pagto" target="_blank" style="font-size:0.85em; color:#198754; font-weight:bold;">Comprovante Salvo (Clique para ver)</a>
                     </div>
                 <?php endif; ?>
             </div>
             <div>
                 <label>Status do Serviço</label>
                 <select name="status">
-                    <option value="Na Fila" <?= $selecionada['status']==='Na Fila'?'selected':'' ?>>⏳ Em Andamento / Na Fila</option>
-                    <option value="Concluído" <?= $selecionada['status']==='Concluído'?'selected':'' ?>>✅ Concluído (Finalizar Serviço)</option>
+                    <option value="Na Fila" <?= $selecionada['status']==='Na Fila'?'selected':'' ?>>Em Andamento / Na Fila</option>
+                    <option value="Concluído" <?= $selecionada['status']==='Concluído'?'selected':'' ?>>Concluído (Finalizar Serviço)</option>
                 </select>
             </div>
         </div>
 
-        <button type="submit" id="btnSalvarLaudo" class="btn-verde">💾 Salvar Laudo e Atualizar Balanço</button>
-        <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">📄 Emitir Laudo PDF para Cliente</a>
+        <button type="submit" id="btnSalvarLaudo" class="btn-verde">Salvar Laudo e Atualizar Balanço</button>
+        <a href="laudo_pdf.php?id=<?= $selecionada['id'] ?>" target="_blank" class="btn btn-azul">Emitir Laudo PDF para Cliente</a>
     </form>
 </div>
 
 <script>
-// Redimensiona e comprime fotos tiradas pela câmera do celular antes de enviar
 function otimizarImagem(input) {
     const file = input.files[0];
     if (!file || !file.type.startsWith('image/')) return;

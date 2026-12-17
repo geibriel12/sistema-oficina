@@ -33,13 +33,46 @@ if (isset($_GET['excluir_pv'])) {
 }
 
 $totalPV = (float)($conn->query("SELECT COALESCE(SUM(valor), 0) AS tot FROM pos_venda_gastos")->fetch_assoc()['tot'] ?? 0);
-$listaPV = $conn->query("SELECT id, data_gasto, cliente_moto, descricao, valor, (LENGTH(comprovante) > 0) AS tem_comp FROM pos_venda_gastos ORDER BY data_gasto DESC, id DESC");
+$listaPV = $conn->query("SELECT id, data_gasto, cliente_moto, descricao, valor, mes_referencia, (LENGTH(comprovante) > 0) AS tem_comp FROM pos_venda_gastos ORDER BY data_gasto DESC, id DESC");
+
+$registrosPV = [];
+$mesesDisponiveis = [];
+if ($listaPV) {
+    while ($row = $listaPV->fetch_assoc()) {
+        $registrosPV[] = $row;
+        $mRef = $row['mes_referencia'] ?: date('Y-m', strtotime($row['data_gasto']));
+        $mesesDisponiveis[$mRef] = true;
+    }
+}
+krsort($mesesDisponiveis);
 ?>
 
+<style>
+.filtros-pv {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 10px;
+    background: #f8fafc;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 14px;
+    align-items: center;
+}
+.filtros-pv input,
+.filtros-pv select {
+    margin-bottom: 0 !important;
+    padding: 8px 10px !important;
+    font-size: 0.9em !important;
+}
+@media (max-width: 768px) {
+    .filtros-pv { grid-template-columns: 1fr; }
+}
+</style>
 <div class="card" style="border-top: 4px solid #dc2626;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
-            <h2 style="margin:0;">🛡️ Custos com Pós-Venda (Garantia / Cortesia / Suporte)</h2>
+            <h2 style="margin:0;">Custos com Pós-Venda (Garantia / Cortesia / Suporte)</h2>
             <small style="color:#6b7280;">Todo custo lançado aqui é subtraído automaticamente do Lucro Líquido dos Serviços da Oficina.</small>
         </div>
         <div style="padding:10px 16px; background:#fee2e2; border-left:4px solid #dc2626; border-radius:4px;">
@@ -80,12 +113,39 @@ $listaPV = $conn->query("SELECT id, data_gasto, cliente_moto, descricao, valor, 
             </div>
         </div>
 
-        <button type="submit" class="btn-shineray">💾 Registrar Custo de Pós-Venda</button>
+        <button type="submit" class="btn-shineray">Registrar Custo de Pós-Venda</button>
     </form>
 </div>
 
 <div class="card">
-    <h3>📋 Histórico de Custos de Pós-Venda</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">Histórico de Custos de Pós-Venda</h3>
+        <div style="font-size:0.9em; color:#475569;">
+            Exibindo <strong id="qtdFiltradaPV"><?= count($registrosPV) ?></strong> registro(s) | Total filtrado: <strong id="somaFiltradaPV" style="color:#dc2626;"><?= formatarRS($totalPV) ?></strong>
+        </div>
+    </div>
+
+    <div class="filtros-pv">
+        <input type="text" id="filtroBuscaPV" placeholder="Buscar por cliente, moto, placa ou descrição..." oninput="filtrarHistoricoPV()">
+
+        <select id="filtroMesPV" onchange="filtrarHistoricoPV()">
+            <option value="">Todos os Meses</option>
+            <?php foreach ($mesesDisponiveis as $m => $_): 
+                $partes = explode('-', $m);
+                $labelMes = count($partes) === 2 ? $partes[1] . '/' . $partes[0] : $m;
+            ?>
+                <option value="<?= htmlspecialchars($m) ?>"><?= htmlspecialchars($labelMes) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select id="filtroAnexoPV" onchange="filtrarHistoricoPV()">
+            <option value="">Todos os Anexos</option>
+            <option value="sim">Com Anexo</option>
+            <option value="nao">Sem Anexo</option>
+        </select>
+
+        <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:8px 14px;" onclick="limparFiltrosPV()">Limpar</button>
+    </div>
     <div style="overflow-x:auto;">
         <table>
             <thead>
@@ -99,28 +159,82 @@ $listaPV = $conn->query("SELECT id, data_gasto, cliente_moto, descricao, valor, 
                 </tr>
             </thead>
             <tbody>
-                <?php if (!$listaPV || $listaPV->num_rows === 0): ?>
+                <?php if (empty($registrosPV)): ?>
                     <tr><td colspan="6" style="text-align:center; color:#6b7280;">Nenhum gasto de pós-venda registrado.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($registrosPV as $pv): 
+                        $mRef = $pv['mes_referencia'] ?: date('Y-m', strtotime($pv['data_gasto']));
+                        $temAnexo = !empty($pv['tem_comp']) ? 'sim' : 'nao';
+                        $textoBusca = mb_strtolower($pv['cliente_moto'] . ' ' . $pv['descricao']);
+                    ?>
+                    <tr class="linha-pv-item"
+                        data-busca="<?= htmlspecialchars($textoBusca) ?>"
+                        data-mes="<?= htmlspecialchars($mRef) ?>"
+                        data-anexo="<?= $temAnexo ?>"
+                        data-valor="<?= (float)$pv['valor'] ?>">
+                        <td><?= date('d/m/Y', strtotime($pv['data_gasto'])) ?></td>
+                        <td><strong><?= htmlspecialchars($pv['cliente_moto']) ?></strong></td>
+                        <td><?= htmlspecialchars($pv['descricao']) ?></td>
+                        <td style="color:#dc2626;"><strong><?= formatarRS($pv['valor']) ?></strong></td>
+                        <td>
+                            <?php if ($temAnexo === 'sim'): ?>
+                                <span class="badge bg-concluido">Anexado</span>
+                            <?php else: ?>
+                                <small style="color:#9ca3af;">—</small>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <a href="?aba=pos_venda&excluir_pv=<?= $pv['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Excluir este gasto de pós-venda?')">Excluir</a>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
                 <?php endif; ?>
-                <?php while($pv = $listaPV->fetch_assoc()): ?>
-                <tr>
-                    <td><?= date('d/m/Y', strtotime($pv['data_gasto'])) ?></td>
-                    <td><strong><?= htmlspecialchars($pv['cliente_moto']) ?></strong></td>
-                    <td><?= htmlspecialchars($pv['descricao']) ?></td>
-                    <td style="color:#dc2626;"><strong><?= formatarRS($pv['valor']) ?></strong></td>
-                    <td>
-                        <?php if (!empty($pv['tem_comp'])): ?>
-                            <span class="badge bg-concluido">Anexado</span>
-                        <?php else: ?>
-                            <small style="color:#9ca3af;">—</small>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <a href="?aba=pos_venda&excluir_pv=<?= $pv['id'] ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.78em;" onclick="return confirm('Excluir este gasto de pós-venda?')">Excluir</a>
-                    </td>
-                </tr>
-                <?php endwhile; ?>
             </tbody>
         </table>
     </div>
 </div>
+
+<script>
+function formatarMoedaBR(valor) {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function filtrarHistoricoPV() {
+    const busca = document.getElementById('filtroBuscaPV').value.toLowerCase().trim();
+    const mes   = document.getElementById('filtroMesPV').value;
+    const anexo = document.getElementById('filtroAnexoPV').value;
+
+    const linhas = document.querySelectorAll('.linha-pv-item');
+    let qtd = 0;
+    let soma = 0;
+
+    linhas.forEach(tr => {
+        const dBusca = tr.getAttribute('data-busca') || '';
+        const dMes   = tr.getAttribute('data-mes') || '';
+        const dAnexo = tr.getAttribute('data-anexo') || '';
+        const dValor = parseFloat(tr.getAttribute('data-valor') || '0');
+
+        const okBusca = !busca || dBusca.includes(busca);
+        const okMes   = !mes   || dMes === mes;
+        const okAnexo = !anexo || dAnexo === anexo;
+
+        if (okBusca && okMes && okAnexo) {
+            tr.style.display = '';
+            qtd++;
+            soma += dValor;
+        } else {
+            tr.style.display = 'none';
+        }
+    });
+
+    document.getElementById('qtdFiltradaPV').textContent = qtd;
+    document.getElementById('somaFiltradaPV').textContent = formatarMoedaBR(soma);
+}
+
+function limparFiltrosPV() {
+    document.getElementById('filtroBuscaPV').value = '';
+    document.getElementById('filtroMesPV').value = '';
+    document.getElementById('filtroAnexoPV').value = '';
+    filtrarHistoricoPV();
+}
+</script>
