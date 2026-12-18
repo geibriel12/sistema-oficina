@@ -1,6 +1,9 @@
 <?php
 include 'conexao.php';
-
+if (!isset($_SESSION['perfil'])) {
+    header("Location: login.php");
+    exit;
+}
 $aba = $_GET['aba'] ?? 'vendas';
 $anoFiltro = $_GET['ano'] ?? date('Y');
 $mesNumFiltro = $_GET['mes_num'] ?? date('m');
@@ -51,8 +54,6 @@ if (isset($_GET['ajax'])) {
     <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-
-    <script src="https://jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="fundo-animado">
 
