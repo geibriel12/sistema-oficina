@@ -160,7 +160,7 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
         <small style="color:#64748b;">Lançamento, edição da planilha e controle administrativo (<?= htmlspecialchars($textoPeriodo) ?>)</small>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a href="importar_excel.php" class="btn btn-verde" onclick="return confirm('Executar importação das vendas históricas?')">Importar Planilha Excel</a>
+
         <a href="loja.php?aba=adm&bloquear_adm=1<?= $queryPeriodoUrl ?>" class="btn" style="background:#e5e7eb; color:#111;">Bloquear Adm</a>
     </div>
 </div>
