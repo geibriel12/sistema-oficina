@@ -1,19 +1,24 @@
-<?php
+ <?php
 // Garante que as colunas suportem arquivos grandes sem truncar
 $conn->query("ALTER TABLE ordens_servico MODIFY comprovante_gasto LONGTEXT");
 $conn->query("ALTER TABLE ordens_servico MODIFY comprovante_pagamento LONGTEXT");
-$conn->query("ALTER TABLE os_pecas_usadas ADD COLUMN IF NOT EXISTS valor_venda_total DECIMAL(10,2) DEFAULT 0");
+
+// Criação segura da coluna valor_venda_total (compatível com MySQL e MariaDB)
+$chkCol = $conn->query("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'os_pecas_usadas' AND COLUMN_NAME = 'valor_venda_total'");
+if ($chkCol && $chkCol->num_rows === 0) {
+    $conn->query("ALTER TABLE os_pecas_usadas ADD COLUMN valor_venda_total DECIMAL(10,2) DEFAULT 0");
+}
 
 $msg = "";
 $erro = "";
 
-// 1. Utilizar peça do estoque da loja (gravando custo e valor de venda)
+// 1. Utilizar peça do estoque da loja (gravando custo, venda e atualizando o total da OS)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
-    $os_id     = (int)$_POST['os_id'];
-    $peca_id   = (int)$_POST['peca_id'];
-    $qtd       = (int)$_POST['qtd'];
+    $os_id = (int)$_POST['os_id'];
+    $peca_id = (int)$_POST['peca_id'];
+    $qtd = (int)$_POST['qtd'];
     $vendaForm = (float)str_replace(',', '.', $_POST['valor_venda_unit'] ?? '0');
-    $mes       = date('Y-m');
+    $mes = date('Y-m');
 
     $stmtP = $conn->prepare("SELECT * FROM estoque_pecas WHERE id = ?");
     $stmtP->bind_param("i", $peca_id);
@@ -22,25 +27,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
 
     if ($p && $p['quantidade'] >= $qtd && $qtd > 0) {
         $custoUnit = (float)$p['valor_unitario'];
-        $vendaCad  = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round($custoUnit * 2.30, 2);
+        $vendaCad = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round($custoUnit * 2.30, 2);
         $vendaUnit = $vendaForm > 0 ? $vendaForm : $vendaCad;
 
-        $totalPeca      = $custoUnit * $qtd;
+        $totalPeca = $custoUnit * $qtd;
         $totalVendaPeca = $vendaUnit * $qtd;
-
-        $stmtUpdEst = $conn->prepare("UPDATE estoque_pecas SET quantidade = quantidade - ? WHERE id = ?");
-        $stmtUpdEst->bind_param("ii", $qtd, $peca_id);
-        $stmtUpdEst->execute();
 
         $stmtIns = $conn->prepare("INSERT INTO os_pecas_usadas (os_id, peca_id, nome_peca, quantidade, valor_total, valor_venda_total, mes_referencia) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stmtIns->bind_param("iisidds", $os_id, $peca_id, $p['nome_peca'], $qtd, $totalPeca, $totalVendaPeca, $mes);
-        $stmtIns->execute();
 
-        $stmtUpdOS = $conn->prepare("UPDATE ordens_servico SET custo_pecas_estoque = custo_pecas_estoque + ? WHERE id = ?");
-        $stmtUpdOS->bind_param("di", $totalPeca, $os_id);
-        $stmtUpdOS->execute();
+        if ($stmtIns->execute()) {
+            $stmtUpdEst = $conn->prepare("UPDATE estoque_pecas SET quantidade = quantidade - ? WHERE id = ?");
+            $stmtUpdEst->bind_param("ii", $qtd, $peca_id);
+            $stmtUpdEst->execute();
 
-        $msg = "Peça lançada! Custo: " . formatarRS($totalPeca) . " | Valor de Venda contabilizado: " . formatarRS($totalVendaPeca);
+            // Soma o custo das peças e também o valor de venda ao total do serviço da OS
+            $stmtUpdOS = $conn->prepare("UPDATE ordens_servico SET custo_pecas_estoque = COALESCE(custo_pecas_estoque, 0) + ?, valor_servico = COALESCE(valor_servico, 0) + ? WHERE id = ?");
+            $stmtUpdOS->bind_param("ddi", $totalPeca, $totalVendaPeca, $os_id);
+            $stmtUpdOS->execute();
+
+            $msg = "Peça lançada e salva! Custo: " . formatarRS($totalPeca) . " | Valor de Venda somado na OS: " . formatarRS($totalVendaPeca);
+        } else {
+            $erro = "Erro ao salvar peça na OS: " . $stmtIns->error;
+        }
     } else {
         $erro = "Quantidade indisponível no estoque da loja!";
     }
@@ -48,11 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['adicionar_peca'])) {
 
 // 2. Salvar Ficha Técnica (Laudo, Valor Peças Fora, Mão de Obra e Comprovantes)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
-    $os_id          = (int)$_POST['os_id'];
-    $laudo          = $_POST['laudo_mecanico'] ?? '';
+    $os_id = (int)$_POST['os_id'];
+    $laudo = $_POST['laudo_mecanico'] ?? '';
     $valorPecasFora = (float)str_replace(',', '.', $_POST['valor_pecas_fora'] ?? '0');
-    $valorMaoObra   = (float)str_replace(',', '.', $_POST['valor_mao_obra'] ?? '0');
-    $status         = $_POST['status'] ?? 'Na Fila';
+    $valorMaoObra = (float)str_replace(',', '.', $_POST['valor_mao_obra'] ?? '0');
+    $status = $_POST['status'] ?? 'Na Fila';
 
     $stmtAtual = $conn->prepare("SELECT comprovante_gasto, comprovante_pagamento FROM ordens_servico WHERE id = ?");
     $stmtAtual->bind_param("i", $os_id);
@@ -82,7 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
         }
     }
 
-    $valorTotalServico = $valorPecasFora + $valorMaoObra;
+    // Busca o total de venda das peças já lançadas do estoque nesta OS para não perder na soma
+    $stmtSomaEstoque = $conn->prepare("SELECT COALESCE(SUM(valor_venda_total), 0) AS total_estoque FROM os_pecas_usadas WHERE os_id = ?");
+    $stmtSomaEstoque->bind_param("i", $os_id);
+    $stmtSomaEstoque->execute();
+    $totalPecasEstoque = (float)$stmtSomaEstoque->get_result()->fetch_assoc()['total_estoque'];
+
+    $valorTotalServico = $valorPecasFora + $valorMaoObra + $totalPecasEstoque;
     $maoObraStr = number_format($valorMaoObra, 2, '.', '');
 
     $stmt = $conn->prepare("UPDATE ordens_servico SET laudo_mecanico=?, gasto_excedente=?, desc_gasto_excedente=?, valor_servico=?, comprovante_gasto=?, comprovante_pagamento=?, status=? WHERE id=?");
@@ -96,9 +111,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_laudo'])) {
         $erro .= "Erro ao gravar no banco: " . $stmt->error;
     }
 }
-$fila = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, km_chegada, status FROM ordens_servico ORDER BY FIELD(status, 'Na Fila', 'Concluído'), id ASC");
 
+$fila = $conn->query("SELECT id, data_entrada, cliente, modelo_moto, chassi, km_chegada, status FROM ordens_servico ORDER BY FIELD(status, 'Na Fila', 'Concluído'), id ASC");
 $selecionada = null;
+
 if (isset($_GET['id'])) {
     $idSel = (int)$_GET['id'];
     $stmtSel = $conn->prepare("SELECT id, cliente, telefone, modelo_moto, chassi, km_chegada, demanda_vendedor, laudo_mecanico, valor_servico, custo_pecas_estoque, gasto_excedente, desc_gasto_excedente, status, (LENGTH(comprovante_gasto) > 0) AS tem_gasto, (LENGTH(comprovante_pagamento) > 0) AS tem_pagto FROM ordens_servico WHERE id = ?");
@@ -109,7 +125,6 @@ if (isset($_GET['id'])) {
 
 $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade > 0 ORDER BY nome_peca ASC");
 ?>
-
 <?php if($msg): ?><div class="badge bg-concluido" style="padding:12px; margin-bottom:15px; display:block;"><?= $msg ?></div><?php endif; ?>
 <?php if($erro): ?><div class="alerta-erro"><?= $erro ?></div><?php endif; ?>
 
@@ -146,11 +161,19 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
 
 <?php if ($selecionada): 
     $valPecasForaSalvo = (float)$selecionada['gasto_excedente'];
-    $valMaoObraSalvo   = is_numeric($selecionada['desc_gasto_excedente']) ? (float)$selecionada['desc_gasto_excedente'] : max(0, (float)$selecionada['valor_servico'] - $valPecasForaSalvo);
+    $stmtSumEst = $conn->prepare("SELECT COALESCE(SUM(valor_venda_total), 0) AS tot FROM os_pecas_usadas WHERE os_id = ?");
+    $stmtSumEst->bind_param("i", $selecionada['id']);
+    $stmtSumEst->execute();
+    $valPecasEstoqueSalvo = (float)$stmtSumEst->get_result()->fetch_assoc()['tot'];
+
+    $valMaoObraSalvo = is_numeric($selecionada['desc_gasto_excedente']) 
+        ? (float)$selecionada['desc_gasto_excedente'] 
+        : max(0, (float)$selecionada['valor_servico'] - $valPecasForaSalvo - $valPecasEstoqueSalvo);
 ?>
 <div class="card" style="border-top: 4px solid #0984e3;">
     <h3>Ficha Técnica: <?= htmlspecialchars($selecionada['modelo_moto']) ?> (Placa: <?= htmlspecialchars($selecionada['chassi']) ?>)</h3>
     <p><strong>Cliente:</strong> <?= htmlspecialchars($selecionada['cliente']) ?> | <strong>KM Chegada:</strong> <?= htmlspecialchars($selecionada['km_chegada']) ?> | <strong>Valor Total do Serviço:</strong> <?= formatarRS($selecionada['valor_servico']) ?></p>
+
     <div style="background:#f8f9fa; padding:10px; border-left:4px solid #f39c12; margin-bottom:15px;">
         <strong>Demanda enviada pelo Vendedor:</strong><br><?= nl2br(htmlspecialchars($selecionada['demanda_vendedor'])) ?>
     </div>
@@ -185,6 +208,7 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
                 <button type="submit" class="btn-laranja" style="width:100%;">Baixar do Estoque</button>
             </div>
         </form>
+
         <?php
         $usadas = $conn->query("SELECT u.*, e.valor_venda AS estoque_venda, e.valor_unitario AS estoque_custo FROM os_pecas_usadas u LEFT JOIN estoque_pecas e ON e.id = u.peca_id WHERE u.os_id = " . (int)$selecionada['id']);
         if ($usadas && $usadas->num_rows > 0):
@@ -192,16 +216,15 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
         <small><strong>Peças retiradas do estoque da loja nesta moto:</strong></small>
         <ul style="margin:5px 0; font-size:0.9em;">
             <?php while($u = $usadas->fetch_assoc()): 
-                $vVendaExibir = (float)$u['valor_venda_total'] > 0
-                    ? (float)$u['valor_venda_total']
-                    : (((float)$u['estoque_venda'] > 0 ? (float)$u['estoque_venda'] : round((float)$u['valor_total'] * 2.30, 2)) * (int)$u['quantidade']);
+                $vVendaExibir = (float)$u['valor_venda_total'] > 0 
+                    ? (float)$u['valor_venda_total'] 
+                    : (((float)$u['estoque_venda'] > 0 ? (float)$u['estoque_venda'] : round((float)$u['estoque_custo'] * 2.30, 2)) * (int)$u['quantidade']);
             ?>
                 <li><?= $u['quantidade'] ?>x <?= htmlspecialchars($u['nome_peca']) ?> — Custo: <strong><?= formatarRS($u['valor_total']) ?></strong> | Venda: <strong style="color:#15803d;"><?= formatarRS($vVendaExibir) ?></strong></li>
             <?php endwhile; ?>
         </ul>
         <?php endif; ?>
     </div>
-
     <form id="formLaudo" method="POST" action="?aba=mecanico&id=<?= $selecionada['id'] ?>" enctype="multipart/form-data">
         <input type="hidden" name="salvar_laudo" value="1">
         <input type="hidden" name="os_id" value="<?= $selecionada['id'] ?>">
@@ -257,7 +280,6 @@ $pecasDisponiveis = $conn->query("SELECT * FROM estoque_pecas WHERE quantidade >
 function otimizarImagem(input) {
     const file = input.files[0];
     if (!file || !file.type.startsWith('image/')) return;
-
     const reader = new FileReader();
     reader.onload = function(e) {
         const img = new Image();
@@ -265,18 +287,20 @@ function otimizarImagem(input) {
             const maxLado = 1280;
             let w = img.width;
             let h = img.height;
-
             if (w > maxLado || h > maxLado) {
-                if (w > h) { h = Math.round(h * maxLado / w); w = maxLado; }
-                else { w = Math.round(w * maxLado / h); h = maxLado; }
+                if (w > h) {
+                    h = Math.round(h * maxLado / w);
+                    w = maxLado;
+                } else {
+                    w = Math.round(w * maxLado / h);
+                    h = maxLado;
+                }
             }
-
             const canvas = document.createElement('canvas');
             canvas.width = w;
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-
             canvas.toBlob(function(blob) {
                 if (blob) {
                     const novoArquivo = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
