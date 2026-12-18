@@ -89,7 +89,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS investimentos (
     valor_investido DECIMAL(10,2) DEFAULT 0,
     data_registro DATE
 )");
-
 // 6. Vendas de Motos
 $conn->query("CREATE TABLE IF NOT EXISTS vendas_motos (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -105,7 +104,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS vendas_motos (
     valor_financiado DECIMAL(10,2) DEFAULT 0,
     forma_pagamento VARCHAR(50),
     moto_entrada VARCHAR(150),
-    comprovante VARCHAR(255),
+    comprovante LONGTEXT,
     custo DECIMAL(10,2) DEFAULT 0,
     total DECIMAL(10,2) DEFAULT 0,
     observacoes TEXT,
@@ -130,7 +129,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS config_oficina (
 )");
 $conn->query("INSERT IGNORE INTO config_oficina (id, nome_oficina, logo_path) VALUES (1, 'SISTEMA G3', '')");
 
-// 9. Vendas de Produtos (Loja / Mercado Livre)
+// 9. Vendas de Produtos
 $conn->query("CREATE TABLE IF NOT EXISTS vendas_produtos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     data_venda DATE,
@@ -150,7 +149,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS vendas_produtos (
     data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
-// 10. Custos de Pós-Venda (Oficina)
+// 10. Custos de Pós-Venda
 $conn->query("CREATE TABLE IF NOT EXISTS pos_venda_gastos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     data_gasto DATE,
@@ -162,6 +161,46 @@ $conn->query("CREATE TABLE IF NOT EXISTS pos_venda_gastos (
     data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
+// 11. Segurança: Usuários e Senhas Criptografadas
+$conn->query("CREATE TABLE IF NOT EXISTS usuarios_sistema (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    usuario VARCHAR(50) UNIQUE NOT NULL,
+    senha_hash VARCHAR(255) NOT NULL,
+    perfil VARCHAR(30) NOT NULL,
+    nome_exibicao VARCHAR(100)
+)");
+
+$conn->query("CREATE TABLE IF NOT EXISTS seguranca_adm (
+    id INT PRIMARY KEY,
+    senha_adm_hash VARCHAR(255) NOT NULL
+)");
+
+$conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina', 'loja', 'casadepecas')");
+
+// SUBSTITUA 'SEU_CPF_AQUI' PELOS 11 NÚMEROS DO SEU CPF (Ex: '12345678900')
+$cpfLogin = 'SEU_CPF_AQUI';
+
+if ($cpfLogin !== 'SEU_CPF_AQUI' && !empty($cpfLogin)) {
+    $cpfLimpo = preg_replace('/\D/', '', $cpfLogin);
+    $resCheck = $conn->query("SELECT id FROM usuarios_sistema WHERE usuario = '$cpfLimpo' LIMIT 1");
+    if ($resCheck && $resCheck->num_rows === 0) {
+        $hashPrincipal = password_hash('Bull2026$$', PASSWORD_DEFAULT);
+        $nome = 'Administrador G3';
+        $perfil = 'geral';
+        $stmtU = $conn->prepare("INSERT INTO usuarios_sistema (usuario, senha_hash, perfil, nome_exibicao) VALUES (?, ?, ?, ?)");
+        $stmtU->bind_param("ssss", $cpfLimpo, $hashPrincipal, $perfil, $nome);
+        $stmtU->execute();
+    }
+}
+
+$resAdm = $conn->query("SELECT id FROM seguranca_adm WHERE id = 1")->fetch_assoc();
+if (!$resAdm) {
+    $hashAdm = password_hash('Hadade2026', PASSWORD_DEFAULT);
+    $stmtA = $conn->prepare("INSERT INTO seguranca_adm (id, senha_adm_hash) VALUES (1, ?)");
+    $stmtA->bind_param("s", $hashAdm);
+    $stmtA->execute();
+}
+
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS cor_moto VARCHAR(50) DEFAULT ''");
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS status_estoque VARCHAR(30) DEFAULT 'Disponível'");
 $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS nota_img1 LONGTEXT");
@@ -170,10 +209,33 @@ $conn->query("ALTER TABLE estoque_motos ADD COLUMN IF NOT EXISTS mes_referencia 
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_emplacamento DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS custo_capacete DECIMAL(10,2) DEFAULT 0");
 $conn->query("ALTER TABLE vendas_motos ADD COLUMN IF NOT EXISTS cor_linha VARCHAR(30) DEFAULT 'branco'");
-$conn->query("ALTER TABLE vendas_motos MODIFY COLUMN comprovante LONGTEXT");
 $conn->query("UPDATE vendas_motos SET total = valor WHERE total = 0 AND valor > 0");
 
 function formatarRS($v) {
     return 'R$ ' . number_format((float)$v, 2, ',', '.');
+}
+
+function verificarLoginCriptografado($conn, $cpfDigitado, $senhaDigitada) {
+    $cpfLimpo = preg_replace('/\D/', '', $cpfDigitado);
+    if (empty($cpfLimpo)) return false;
+
+    $stmt = $conn->prepare("SELECT id, usuario, senha_hash, perfil, nome_exibicao FROM usuarios_sistema WHERE usuario = ? LIMIT 1");
+    $stmt->bind_param("s", $cpfLimpo);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    if ($row = $res->fetch_assoc()) {
+        if (password_verify($senhaDigitada, $row['senha_hash'])) {
+            return $row;
+        }
+    }
+    return false;
+}
+
+function verificarSenhaAdm($conn, $senhaDigitada) {
+    $res = $conn->query("SELECT senha_adm_hash FROM seguranca_adm WHERE id = 1")->fetch_assoc();
+    if ($res && password_verify($senhaDigitada, $res['senha_adm_hash'])) {
+        return true;
+    }
+    return false;
 }
 ?>
