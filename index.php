@@ -1,4 +1,4 @@
-<?php
+ <?php
 include 'conexao.php';
 
 if (!isset($_SESSION['perfil'])) {
@@ -35,7 +35,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         </div>
     </div>
 
-    <?php if ($perfil === 'oficina'): ?>
+    <?php if ($perfil === 'oficina' || $perfil === 'geral'): ?>
         <div class="menu-titulo">Operação</div>
         <a href="?aba=vendedor" class="menu-link <?= $aba==='vendedor'?'ativo':'' ?>">Recepção / Clientes</a>
         <a href="?aba=mecanico" class="menu-link <?= $aba==='mecanico'?'ativo':'' ?>">Fila Técnica</a>
