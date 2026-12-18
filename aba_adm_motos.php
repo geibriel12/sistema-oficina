@@ -30,7 +30,19 @@ return;
 endif;
 
 $msg = "";
-
+function limparMoedaBR($v) {
+    $v = trim((string)$v);
+    if ($v === '') return 0.0;
+    // Se tiver vírgula (ex: 13.900,50 ou 13900,50), remove pontos de milhar e troca vírgula por ponto
+    if (strpos($v, ',') !== false) {
+        $v = str_replace('.', '', $v);
+        $v = str_replace(',', '.', $v);
+    } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $v)) {
+        // Se for apenas milhar com ponto (ex: 13.900 ou 1.250.000), remove os pontos
+        $v = str_replace('.', '', $v);
+    }
+    return (float)$v;
+}
 // 1. Lançar Nova Venda de Moto
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_venda_moto'])) {
     $dataVenda   = $_POST['data_venda'] ?: date('Y-m-d');
@@ -40,14 +52,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_venda_moto']))
     $modelo      = trim($_POST['modelo_moto'] ?? '');
     $cliente     = trim($_POST['cliente'] ?? '');
     $regiao      = trim($_POST['regiao'] ?? '');
-    $valor       = (float)str_replace(',', '.', $_POST['valor'] ?? '0');
-    $valorFinanc = (float)str_replace(',', '.', $_POST['valor_financiado'] ?? '0');
+    $valor       = limparMoedaBR(',', '.', $_POST['valor'] ?? '0');
+    $valorFinanc = limparMoedaBR(',', '.', $_POST['valor_financiado'] ?? '0');
     $banco       = trim($_POST['banco'] ?? '');
     $formaPagto  = trim($_POST['forma_pagamento'] ?? '');
     $motoEntrada = trim($_POST['moto_entrada'] ?? '');
-    $custoEmp    = (float)str_replace(',', '.', $_POST['custo_emplacamento'] ?? '0');
-    $custoCap    = (float)str_replace(',', '.', $_POST['custo_capacete'] ?? '0');
-    $total       = (float)str_replace(',', '.', $_POST['total'] ?? '0');
+    $custoEmp    = limparMoedaBR(',', '.', $_POST['custo_emplacamento'] ?? '0');
+    $custoCap    = limparMoedaBR(',', '.', $_POST['custo_capacete'] ?? '0');
+    $total       = limparMoedaBR(',', '.', $_POST['total'] ?? '0');
     if ($total <= 0) $total = $valor;
     $obs         = trim($_POST['observacoes'] ?? '');
     $corLinha    = $_POST['cor_linha'] ?? 'branco';
