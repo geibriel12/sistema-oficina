@@ -1,4 +1,4 @@
- <?php
+<?php
 include 'conexao.php';
 
 if (!isset($_SESSION['perfil'])) {
