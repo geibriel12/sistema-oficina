@@ -178,7 +178,7 @@ $conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina',
 
 $usuariosPermitidos = [
     ['cpf' => '11111111111', 'senha' => 'shineray2026', 'nome' => '02303088135', 'perfil' => 'geral'],
-    ['cpf' => '22222222222', 'senha' => 'Rcz209861', 'nome' => '6120714537',     'perfil' => 'geral'],
+    ['cpf' => '86120714537', 'senha' => 'Rcz209861', 'nome' => '6120714537',     'perfil' => 'geral'],
     ['cpf' => '33333333333', 'senha' => '15052001', 'nome' => '02065254602',   'perfil' => 'geral'],
 ];
 
