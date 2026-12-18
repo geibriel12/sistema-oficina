@@ -23,7 +23,7 @@ $condicaoAcumulada = ($mesNumFiltro === 'todos')
     : "mes_referencia <= '" . $conn->real_escape_string($anoFiltro . '-' . str_pad($mesNumFiltro, 2, '0', STR_PAD_LEFT)) . "'";
 
 // Top 4 Regiões (Soma total de TODAS as vendas registradas na planilha)
-$resReg = $conn->query("SELECT TRIM(regiao) AS regiao, COUNT(*) AS qtd FROM vendas_motos WHERE regiao IS NOT NULL AND TRIM(regiao) != '' GROUP BY UPPER(TRIM(regiao)) ORDER BY qtd DESC LIMIT 4");
+$resReg = $conn->query("SELECT MAX(TRIM(regiao)) AS regiao, COUNT(*) AS qtd FROM vendas_motos WHERE regiao IS NOT NULL AND TRIM(regiao) != '' GROUP BY UPPER(TRIM(regiao)) ORDER BY qtd DESC LIMIT 4");
 $dadosReg = [];
 $maxReg = 1;
 if ($resReg) {
@@ -35,7 +35,7 @@ if ($resReg) {
 }
 
 // Top 4 Modelos (Soma total de TODAS as vendas registradas na planilha)
-$resMod = $conn->query("SELECT TRIM(modelo_moto) AS modelo_moto, COUNT(*) AS qtd FROM vendas_motos WHERE modelo_moto IS NOT NULL AND TRIM(modelo_moto) != '' GROUP BY UPPER(TRIM(modelo_moto)) ORDER BY qtd DESC LIMIT 4");
+$resMod = $conn->query("SELECT MAX(TRIM(modelo_moto)) AS modelo_moto, COUNT(*) AS qtd FROM vendas_motos WHERE modelo_moto IS NOT NULL AND TRIM(modelo_moto) != '' GROUP BY UPPER(TRIM(modelo_moto)) ORDER BY qtd DESC LIMIT 4");
 $dadosMod = [];
 $maxMod = 1;
 if ($resMod) {
