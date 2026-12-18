@@ -42,70 +42,146 @@ $logado = !empty($_SESSION['autenticado']);
     <title>SISTEMA G3 — Acesso Protegido</title>
     <link rel="stylesheet" href="estilo.css">
     <style>
+        body.login-animado {
+            margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; padding: 20px;
+            background: linear-gradient(-45deg, #090d16, #1e293b, #450a0a, #172554);
+            background-size: 400% 400%;
+            animation: fundoVivoPaginas 12s ease infinite;
+        }
+        .painel-login-glass {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-top: 5px solid #d90429;
+            border-radius: 16px; padding: 38px 32px;
+            width: 100%; max-width: 410px; text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+            animation: aparecerCard 0.5s ease-out;
+        }
+        .painel-login-glass h2 { color: #ffffff; margin: 12px 0 4px; font-size: 1.35em; }
+        .painel-login-glass p { color: #94a3b8; font-size: 0.88em; margin: 0 0 22px; }
+        .campo-grupo { position: relative; margin-bottom: 14px; text-align: left; }
+        .campo-grupo label { color: #cbd5e1; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; }
+        .campo-grupo input {
+            width: 100%; padding: 13px 14px; margin: 0;
+            background: rgba(30, 41, 59, 0.85); color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
+            font-size: 15px; transition: all 0.2s ease;
+        }
+        .campo-grupo input::placeholder { color: #64748b; }
+        .campo-grupo input:focus {
+            border-color: #d90429; background: rgba(30, 41, 59, 1);
+            box-shadow: 0 0 0 3px rgba(217, 4, 41, 0.25);
+        }
+        .btn-olho {
+            position: absolute; right: 12px; bottom: 11px;
+            background: transparent; border: none; color: #94a3b8;
+            padding: 2px 6px; font-size: 0.82em; cursor: pointer;
+        }
+        .btn-olho:hover { color: #fff; transform: none; box-shadow: none; }
+        .btn-desbloquear {
+            width: 100%; padding: 14px; margin-top: 6px; border: none; border-radius: 8px;
+            background: linear-gradient(135deg, #d90429 0%, #991b1b 100%);
+            color: #ffffff; font-weight: 800; font-size: 0.95em; letter-spacing: 1px;
+            cursor: pointer; box-shadow: 0 8px 20px rgba(217, 4, 41, 0.4);
+            transition: all 0.2s ease;
+        }
+        .btn-desbloquear:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(217, 4, 41, 0.6); }
         .cards-escolha {
             display: grid; grid-template-columns: repeat(2, 1fr);
-            gap: 18px; max-width: 720px; width: 100%; margin: 0 auto;
+            gap: 20px; max-width: 760px; width: 100%; margin: 0 auto;
+            animation: aparecerCard 0.45s ease-out;
         }
         .card-setor {
-            background: #ffffff; border-radius: 10px; padding: 28px 22px;
-            text-align: center; text-decoration: none; color: #16171a;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            border-top: 6px solid #d90429;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-top: 5px solid #d90429; border-radius: 14px;
+            padding: 30px 24px; text-align: center; text-decoration: none;
+            color: #ffffff; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
             display: flex; flex-direction: column; justify-content: space-between;
         }
         .card-setor.loja { border-top-color: #2563eb; }
-        .card-setor:hover { transform: translateY(-5px); box-shadow: 0 18px 38px rgba(0, 0, 0, 0.6); }
-        .card-setor h3 { margin: 0 0 8px; font-size: 1.35em; color: #0f172a; }
-        .card-setor p { color: #64748b; font-size: 0.9em; margin-bottom: 18px; }
+        .card-setor:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.75);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        .card-setor h3 { margin: 0 0 10px; font-size: 1.4em; color: #ffffff; }
+        .card-setor p { color: #cbd5e1; font-size: 0.9em; line-height: 1.5; margin-bottom: 22px; }
         @media (max-width: 650px) { .cards-escolha { grid-template-columns: 1fr; } }
     </style>
 </head>
-<body class="login-body" style="flex-direction:column; gap:20px;">
+<body class="login-animado" style="gap:24px;">
 
 <?php if (!$logado): ?>
-    <div class="login-box">
-        <div class="marca-g3" style="justify-content:center; color:#16171a; margin-bottom:10px;">
+    <div class="painel-login-glass">
+        <div class="marca-g3" style="justify-content:center; font-size:1.6em;">
             <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
         </div>
-        <p style="color:#6b7280; font-size:0.9em; margin-bottom:20px;">Acesso Restrito — Informe seu CPF e Senha</p>
-        <?php if($erro): ?><div class="alerta-erro"><?= htmlspecialchars($erro) ?></div><?php endif; ?>
+        <h2>Acesso Restrito</h2>
+        <p>Informe seu CPF e senha para desbloquear o sistema</p>
+
+        <?php if($erro): ?>
+            <div class="alerta-erro" style="border-radius:8px; font-weight:600;"><?= htmlspecialchars($erro) ?></div>
+        <?php endif; ?>
+
         <form method="POST">
             <input type="hidden" name="entrar_sistema" value="1">
-            <input type="text" name="cpf" placeholder="CPF (000.000.000-00)" maxlength="14" required autofocus oninput="this.value=this.value.replace(/\D/g,'').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')">
-            <input type="password" name="senha" placeholder="Senha" required>
-            <button type="submit" class="btn-shineray" style="width:100%; margin-top:8px;">DESBLOQUEAR SISTEMA</button>
+
+            <div class="campo-grupo">
+                <label>CPF do Responsável</label>
+                <input type="text" name="cpf" placeholder="000.000.000-00" maxlength="14" required autofocus
+                    oninput="this.value=this.value.replace(/\D/g,'').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')">
+            </div>
+
+            <div class="campo-grupo">
+                <label>Senha de Segurança</label>
+                <input type="password" id="inputSenhaLogin" name="senha" placeholder="Digite sua senha" required>
+                <button type="button" class="btn-olho" onclick="var i=document.getElementById('inputSenhaLogin'); i.type=(i.type==='password'?'text':'password'); this.textContent=(i.type==='password'?'Mostrar':'Ocultar');">Mostrar</button>
+            </div>
+
+            <button type="submit" class="btn-desbloquear">DESBLOQUEAR SISTEMA</button>
         </form>
+
+        <div style="margin-top:20px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08); font-size:0.75em; color:#64748b;">
+            Ambiente Criptografado • Shineray G3
+        </div>
     </div>
+
 <?php else: ?>
     <div style="text-align:center; color:#fff;">
-        <div class="marca-g3" style="justify-content:center; margin-bottom:6px;">
+        <div class="marca-g3" style="justify-content:center; margin-bottom:6px; font-size:1.6em;">
             <span class="emblema">G3</span>
             <span>SISTEMA G3</span>
         </div>
-        <p style="color:#cbd5e1; font-size:0.92em; margin:0;">Selecione o módulo de trabalho</p>
+        <p style="color:#cbd5e1; font-size:0.95em; margin:0;">Acesso liberado — Escolha o módulo de trabalho</p>
     </div>
 
     <div class="cards-escolha">
         <a href="index.php?aba=vendedor" class="card-setor">
             <div>
-                <h3>Oficina & Peças</h3>
-                <p>Recepção, fila técnica dos mecânicos, montagem de lotes, pós-venda e estoque.</p>
+                <h3>Oficina & Casa de Peças</h3>
+                <p>Recepção de clientes, fila técnica dos mecânicos, montagem de lotes, pós-venda, vendas de produtos e estoque.</p>
             </div>
-            <span class="btn btn-shineray" style="width:100%;">ACESSAR OFICINA</span>
+            <span class="btn btn-shineray" style="width:100%; padding:13px; font-weight:800;">ACESSAR OFICINA</span>
         </a>
 
         <a href="loja.php" class="card-setor loja">
             <div>
                 <h3>Loja de Motos</h3>
-                <p>Planilha de vendas, indicadores, estoque de motocicletas e gestão comercial.</p>
+                <p>Planilha comercial de vendas, indicadores de desempenho, estoque de motocicletas e administração.</p>
             </div>
-            <span class="btn" style="width:100%; background:#2563eb; color:#fff;">ACESSAR LOJA</span>
+            <span class="btn" style="width:100%; padding:13px; font-weight:800; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color:#fff;">ACESSAR LOJA</span>
         </a>
     </div>
 
-    <a href="logout.php" style="color:#f87171; font-size:0.88em; text-decoration:none; font-weight:600;">Sair / Bloquear Acesso</a>
+    <a href="logout.php" style="color:#fca5a5; background:rgba(220,38,38,0.18); border:1px solid rgba(220,38,38,0.35); padding:8px 18px; border-radius:20px; font-size:0.85em; text-decoration:none; font-weight:700;">
+        Bloquear e Sair do Sistema
+    </a>
 <?php endif; ?>
 
 </body>

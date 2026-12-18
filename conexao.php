@@ -68,7 +68,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS os_pecas_usadas (
     mes_referencia VARCHAR(7)
 )");
 $conn->query("ALTER TABLE os_pecas_usadas ADD COLUMN IF NOT EXISTS valor_venda_total DECIMAL(10,2) DEFAULT 0");
-
 // 4. Montagens de Lotes
 $conn->query("CREATE TABLE IF NOT EXISTS montagens (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -89,6 +88,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS investimentos (
     valor_investido DECIMAL(10,2) DEFAULT 0,
     data_registro DATE
 )");
+
 // 6. Vendas de Motos
 $conn->query("CREATE TABLE IF NOT EXISTS vendas_motos (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -160,7 +160,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS pos_venda_gastos (
     mes_referencia VARCHAR(7),
     data_registro DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
-
 // 11. Segurança: Usuários e Senhas Criptografadas
 $conn->query("CREATE TABLE IF NOT EXISTS usuarios_sistema (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -177,10 +176,9 @@ $conn->query("CREATE TABLE IF NOT EXISTS seguranca_adm (
 
 $conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina', 'loja', 'casadepecas')");
 
-// SUBSTITUA 'SEU_CPF_AQUI' PELOS 11 NÚMEROS DO SEU CPF (Ex: '12345678900')
-$cpfLogin = 'SEU_CPF_AQUI';
+$cpfLogin = '';
 
-if ($cpfLogin !== 'SEU_CPF_AQUI' && !empty($cpfLogin)) {
+if (!empty($cpfLogin)) {
     $cpfLimpo = preg_replace('/\D/', '', $cpfLogin);
     $resCheck = $conn->query("SELECT id FROM usuarios_sistema WHERE usuario = '$cpfLimpo' LIMIT 1");
     if ($resCheck && $resCheck->num_rows === 0) {
