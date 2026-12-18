@@ -176,25 +176,38 @@ $conn->query("CREATE TABLE IF NOT EXISTS seguranca_adm (
 
 $conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina', 'loja', 'casadepecas')");
 
-$cpfLogin = '';
+$usuariosPermitidos = [
+    ['cpf' => '11111111111', 'senha' => 'shineray2026', 'nome' => '02303088135', 'perfil' => 'geral'],
+    ['cpf' => '22222222222', 'senha' => 'Rcz209861', 'nome' => '6120714537',     'perfil' => 'geral'],
+    ['cpf' => '33333333333', 'senha' => '15052001', 'nome' => '02065254602',   'perfil' => 'geral'],
+];
 
-if (!empty($cpfLogin)) {
-    $cpfLimpo = preg_replace('/\D/', '', $cpfLogin);
-    $resCheck = $conn->query("SELECT id FROM usuarios_sistema WHERE usuario = '$cpfLimpo' LIMIT 1");
-    if ($resCheck && $resCheck->num_rows === 0) {
-        $hashPrincipal = password_hash('Bull2026$$', PASSWORD_DEFAULT);
-        $nome = 'Administrador G3';
-        $perfil = 'geral';
-        $stmtU = $conn->prepare("INSERT INTO usuarios_sistema (usuario, senha_hash, perfil, nome_exibicao) VALUES (?, ?, ?, ?)");
-        $stmtU->bind_param("ssss", $cpfLimpo, $hashPrincipal, $perfil, $nome);
-        $stmtU->execute();
+foreach ($usuariosPermitidos as $u) {
+    $cpfLimpo = preg_replace('/\D/', '', $u['cpf']);
+    if (!empty($cpfLimpo)) {
+        $stmtCheck = $conn->prepare("SELECT id FROM usuarios_sistema WHERE usuario = ? LIMIT 1");
+        $stmtCheck->bind_param("s", $cpfLimpo);
+        $stmtCheck->execute();
+        if ($stmtCheck->get_result()->num_rows === 0) {
+            $hash = password_hash($u['senha'], PASSWORD_DEFAULT);
+            $stmtU = $conn->prepare("INSERT INTO usuarios_sistema (usuario, senha_hash, perfil, nome_exibicao) VALUES (?, ?, ?, ?)");
+            $stmtU->bind_param("ssss", $cpfLimpo, $hash, $u['perfil'], $u['nome']);
+            $stmtU->execute();
+        }
     }
 }
 
-$resAdm = $conn->query("SELECT id FROM seguranca_adm WHERE id = 1")->fetch_assoc();
+$senhaAdmDefinida = 'Hadade';
+$resAdm = $conn->query("SELECT id, senha_adm_hash FROM seguranca_adm WHERE id = 1")->fetch_assoc();
+
 if (!$resAdm) {
-    $hashAdm = password_hash('Hadade2026', PASSWORD_DEFAULT);
+    $hashAdm = password_hash($senhaAdmDefinida, PASSWORD_DEFAULT);
     $stmtA = $conn->prepare("INSERT INTO seguranca_adm (id, senha_adm_hash) VALUES (1, ?)");
+    $stmtA->bind_param("s", $hashAdm);
+    $stmtA->execute();
+} elseif (!password_verify($senhaAdmDefinida, $resAdm['senha_adm_hash'])) {
+    $hashAdm = password_hash($senhaAdmDefinida, PASSWORD_DEFAULT);
+    $stmtA = $conn->prepare("UPDATE seguranca_adm SET senha_adm_hash = ? WHERE id = 1");
     $stmtA->bind_param("s", $hashAdm);
     $stmtA->execute();
 }
