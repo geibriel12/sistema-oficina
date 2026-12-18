@@ -1,5 +1,5 @@
 <?php
-// Trava de senha criptografada Adm da Loja (Hadade2026)
+// Trava de senha criptografada Adm da Loja
 if (isset($_POST['senha_adm'])) {
     if (verificarSenhaAdm($conn, $_POST['senha_adm'])) {
         $_SESSION['adm_liberado'] = true;
@@ -78,7 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lancar_venda_moto']))
         $msg = "Venda lançada com sucesso na planilha!";
     }
 }
-// 2. Editar Linha Existente na Planilha
+
+// 2. Editar Linha Existente na Planilha (Suporta AJAX instantâneo)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_venda_moto'])) {
     $id          = (int)$_POST['id_venda'];
     $dataVenda   = $_POST['data_venda'];
@@ -112,16 +113,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_venda_moto']))
         $custoEmp, $custoCap, $total, $obs, $corLinha, $mesRef, $id
     );
     $stmt->execute();
+
+    if (isset($_POST['ajax_editar'])) {
+        exit('OK');
+    }
     $msg = "Registro #$id atualizado!";
 }
 
-// 3. Excluir Venda
-if (isset($_GET['excluir_venda'])) {
-    $idDel = (int)$_GET['excluir_venda'];
+// 3. Excluir Venda (Suporta AJAX instantâneo sem recarregar)
+if (isset($_REQUEST['excluir_venda'])) {
+    $idDel = (int)$_REQUEST['excluir_venda'];
     $conn->query("DELETE FROM vendas_motos WHERE id = $idDel");
+
+    if (isset($_POST['ajax_excluir'])) {
+        exit('OK');
+    }
     $msg = "Venda removida da planilha.";
 }
-
 // Indicadores Financeiros da Loja no Período
 $qResumoLoja = $conn->query("SELECT 
     COUNT(*) AS qtd,
@@ -129,7 +137,8 @@ $qResumoLoja = $conn->query("SELECT
     COALESCE(SUM(custo_emplacamento + custo_capacete), 0) AS custos_extras
     FROM vendas_motos WHERE $condicaoPeriodo")->fetch_assoc();
 
-$vendasEdit = $conn->query("SELECT * FROM vendas_motos WHERE $condicaoPeriodo ORDER BY data_venda DESC, id DESC");
+// Consulta leve (não baixa comprovantes Base64 pesados para abrir rápido)
+$vendasEdit = $conn->query("SELECT id, data_venda, vendedor, modo_venda, chassi, modelo_moto, cliente, regiao, valor, valor_financiado, banco, forma_pagamento, moto_entrada, custo_emplacamento, custo_capacete, total, observacoes, cor_linha FROM vendas_motos WHERE $condicaoPeriodo ORDER BY data_venda DESC, id DESC");
 $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Bradesco', 'BV', 'Cheque', 'À Vista / Sem Banco'];
 ?>
 
@@ -149,7 +158,7 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
 <div class="grid-3" style="margin-bottom:18px;">
     <div class="card" style="margin-bottom:0; border-top-color:#2563eb;">
         <span style="font-size:0.82em; color:#64748b; font-weight:700;">MOTOS VENDIDAS (PERÍODO)</span><br>
-        <strong style="font-size:1.5em; color:#1e3a8a;"><?= (int)$qResumoLoja['qtd'] ?> unid.</strong>
+        <strong id="kpiQtdAdm" style="font-size:1.5em; color:#1e3a8a;"><?= (int)$qResumoLoja['qtd'] ?> unid.</strong>
     </div>
     <div class="card" style="margin-bottom:0; border-top-color:#16a34a;">
         <span style="font-size:0.82em; color:#64748b; font-weight:700;">FATURAMENTO TOTAL (PERÍODO)</span><br>
@@ -160,6 +169,7 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
         <strong style="font-size:1.5em; color:#dc2626;"><?= formatarRS($qResumoLoja['custos_extras']) ?></strong>
     </div>
 </div>
+
 <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h3 style="margin:0;">Lançar Nova Venda na Planilha</h3>
@@ -308,13 +318,13 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
                         $fid = "edit_vm_" . $v['id'];
                         $classeCor = "cor-" . ($v['cor_linha'] ?: 'branco');
                     ?>
-                    <tr class="<?= $classeCor ?>">
+                    <tr id="adm-linha-<?= $v['id'] ?>" class="<?= $classeCor ?>">
                         <td>
-                            <form id="<?= $fid ?>" method="POST" action="loja.php?aba=adm<?= $queryPeriodoUrl ?>">
+                            <form id="<?= $fid ?>" method="POST" action="loja.php?aba=adm<?= $queryPeriodoUrl ?>" onsubmit="return salvarLinhaAdmRapido(event, <?= $v['id'] ?>)">
                                 <input type="hidden" name="editar_venda_moto" value="1">
                                 <input type="hidden" name="id_venda" value="<?= $v['id'] ?>">
                             </form>
-                            <select form="<?= $fid ?>" name="cor_linha" style="min-width:55px;">
+                            <select form="<?= $fid ?>" name="cor_linha" style="min-width:55px;" onchange="document.getElementById('adm-linha-<?= $v['id'] ?>').className='cor-'+this.value;">
                                 <option value="branco" <?= $v['cor_linha']==='branco'?'selected':'' ?>>⬜</option>
                                 <option value="verde" <?= $v['cor_linha']==='verde'?'selected':'' ?>>🟩</option>
                                 <option value="amarelo" <?= $v['cor_linha']==='amarelo'?'selected':'' ?>>🟨</option>
@@ -345,8 +355,8 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
                         <td><input form="<?= $fid ?>" type="number" step="0.01" name="total" value="<?= $v['total'] ?>"></td>
                         <td><input form="<?= $fid ?>" type="text" name="observacoes" value="<?= htmlspecialchars($v['observacoes']) ?>"></td>
                         <td style="white-space:nowrap;">
-                            <button form="<?= $fid ?>" type="submit" class="btn-verde" style="padding:4px 8px; font-size:0.8em;">Salvar</button>
-                            <a href="loja.php?aba=adm&excluir_venda=<?= $v['id'] ?><?= $queryPeriodoUrl ?>" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.8em;" onclick="return confirm('Excluir esta venda permanentemente?')">Excluir</a>
+                            <button id="btn-salvar-<?= $v['id'] ?>" form="<?= $fid ?>" type="submit" class="btn-verde" style="padding:4px 8px; font-size:0.8em;">Salvar</button>
+                            <button type="button" class="btn btn-vermelho" style="padding:4px 8px; font-size:0.8em;" onclick="excluirVendaAdmRapido(<?= $v['id'] ?>, this)">Excluir</button>
                         </td>
                     </tr>
                     <?php endwhile; ?>
@@ -355,3 +365,51 @@ $bancosOpcoes = ['Santander', 'Pan', 'Altis', 'Fontecred', 'C6', 'Motrix', 'Brad
         </table>
     </div>
 </div>
+
+<script>
+function salvarLinhaAdmRapido(e, idVenda) {
+    e.preventDefault();
+    const form = document.getElementById('edit_vm_' + idVenda);
+    const btn  = document.getElementById('btn-salvar-' + idVenda);
+    const dados = new FormData(form);
+    dados.append('ajax_editar', '1');
+
+    if (btn) { btn.textContent = '...'; btn.disabled = true; }
+
+    fetch('loja.php?aba=adm<?= $queryPeriodoUrl ?>', { method: 'POST', body: dados })
+        .then(r => r.text())
+        .then(() => {
+            if (btn) {
+                btn.textContent = 'Salvo ✓';
+                btn.disabled = false;
+                setTimeout(() => { btn.textContent = 'Salvar'; }, 1800);
+            }
+        });
+    return false;
+}
+
+function excluirVendaAdmRapido(idVenda, botao) {
+    if (!confirm('Excluir esta venda permanentemente?')) return;
+
+    const linha = document.getElementById('adm-linha-' + idVenda);
+    if (linha) {
+        linha.style.opacity = '0.35';
+        linha.style.pointerEvents = 'none';
+    }
+
+    const dados = new FormData();
+    dados.append('excluir_venda', idVenda);
+    dados.append('ajax_excluir', '1');
+
+    fetch('loja.php?aba=adm<?= $queryPeriodoUrl ?>', { method: 'POST', body: dados })
+        .then(r => r.text())
+        .then(() => {
+            if (linha) linha.remove();
+            const kpi = document.getElementById('kpiQtdAdm');
+            if (kpi) {
+                const atual = parseInt(kpi.textContent) || 0;
+                if (atual > 0) kpi.textContent = (atual - 1) + ' unid.';
+            }
+        });
+}
+</script>
