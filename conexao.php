@@ -175,11 +175,12 @@ $conn->query("CREATE TABLE IF NOT EXISTS seguranca_adm (
 )");
 
 $conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina', 'loja', 'casadepecas')");
+$conn->query("DELETE FROM usuarios_sistema WHERE usuario IN ('admin', 'oficina', 'loja', 'casadepecas', '11111111111', '22222222222', '33333333333')");
 
 $usuariosPermitidos = [
-    ['cpf' => '11111111111', 'senha' => 'shineray2026', 'nome' => '02303088135', 'perfil' => 'geral'],
-    ['cpf' => '86120714537', 'senha' => 'Rcz209861', 'nome' => '6120714537',     'perfil' => 'geral'],
-    ['cpf' => '33333333333', 'senha' => '15052001', 'nome' => '02065254602',   'perfil' => 'geral'],
+    ['cpf' => '02303088135', 'senha' => 'shineray2026', 'nome' => 'Usuário 1', 'perfil' => 'geral'],
+    ['cpf' => '86120714537', 'senha' => 'Rcz209861',    'nome' => 'Usuário 2', 'perfil' => 'geral'],
+    ['cpf' => '02065254602', 'senha' => '15052001',     'nome' => 'Usuário 3', 'perfil' => 'geral'],
 ];
 
 foreach ($usuariosPermitidos as $u) {
