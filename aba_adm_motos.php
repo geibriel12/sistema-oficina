@@ -29,14 +29,36 @@ if (empty($_SESSION['adm_liberado'])):
 return;
 endif;
 
-// Garante colunas 'ano' e 'cor' na tabela estoque_motos
+// Garante que a tabela estoque_motos e todas as colunas necessárias existam
+$conn->query("CREATE TABLE IF NOT EXISTS estoque_motos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    chassi VARCHAR(100) NOT NULL,
+    modelo_moto VARCHAR(150) NOT NULL,
+    ano VARCHAR(20) NULL,
+    cor VARCHAR(50) NULL,
+    status_estoque VARCHAR(30) DEFAULT 'Disponível'
+)");
+
+// Se a tabela antiga usava 'modelo' em vez de 'modelo_moto', renomeia para padronizar
+$chkModAntigo = $conn->query("SHOW COLUMNS FROM estoque_motos LIKE 'modelo'");
+$chkModNovo   = $conn->query("SHOW COLUMNS FROM estoque_motos LIKE 'modelo_moto'");
+if ($chkModAntigo && $chkModAntigo->num_rows > 0 && (!$chkModNovo || $chkModNovo->num_rows === 0)) {
+    $conn->query("ALTER TABLE estoque_motos CHANGE COLUMN modelo modelo_moto VARCHAR(150) NOT NULL");
+} elseif (!$chkModNovo || $chkModNovo->num_rows === 0) {
+    $conn->query("ALTER TABLE estoque_motos ADD COLUMN modelo_moto VARCHAR(150) NOT NULL");
+}
+
 $chkAno = $conn->query("SHOW COLUMNS FROM estoque_motos LIKE 'ano'");
-if ($chkAno && $chkAno->num_rows === 0) {
-    $conn->query("ALTER TABLE estoque_motos ADD COLUMN ano VARCHAR(20) NULL AFTER modelo_moto");
+if (!$chkAno || $chkAno->num_rows === 0) {
+    $conn->query("ALTER TABLE estoque_motos ADD COLUMN ano VARCHAR(20) NULL");
 }
 $chkCor = $conn->query("SHOW COLUMNS FROM estoque_motos LIKE 'cor'");
 if ($chkCor && $chkCor->num_rows === 0) {
-    $conn->query("ALTER TABLE estoque_motos ADD COLUMN cor VARCHAR(50) NULL AFTER ano");
+    $conn->query("ALTER TABLE estoque_motos ADD COLUMN cor VARCHAR(50) NULL");
+}
+$chkStatus = $conn->query("SHOW COLUMNS FROM estoque_motos LIKE 'status_estoque'");
+if (!$chkStatus || $chkStatus->num_rows === 0) {
+    $conn->query("ALTER TABLE estoque_motos ADD COLUMN status_estoque VARCHAR(30) DEFAULT 'Disponível'");
 }
 
 // Sincronização automática: garante que qualquer chassi já vendido em vendas_motos conste como 'Vendida' no estoque
