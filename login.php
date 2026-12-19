@@ -41,6 +41,15 @@ $logado = !empty($_SESSION['autenticado']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SISTEMA G3 — Acesso Protegido</title>
     <link rel="stylesheet" href="estilo.css">
+    <link rel="stylesheet" href="estilo.css">
+
+    <link rel="manifest" href="manifest.json?v=6">
+    <meta name="theme-color" content="#d90429">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=6">
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-192.png?v=6">
+    <meta name="apple-mobile-web-app-title" content="SISTEMA G3">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <style>
         body.login-animado {
             margin: 0; min-height: 100vh; display: flex; flex-direction: column;
@@ -183,6 +192,10 @@ $logado = !empty($_SESSION['autenticado']);
         Bloquear e Sair do Sistema
     </a>
 <?php endif; ?>
-
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js?v=6');
+    }
+</script>
 </body>
 </html>
