@@ -179,7 +179,7 @@ krsort($mesesDisponiveis);
                         <td style="color:#dc2626;"><strong><?= formatarRS($pv['valor']) ?></strong></td>
                         <td>
                             <?php if ($temAnexo === 'sim'): ?>
-                                <a href="ver_anexo.php?id=<?= $pv['id'] ?>&tipo=pos_venda" target="_blank" class="btn btn-azul" style="padding:4px 8px; font-size:0.78em;">Ver Anexo</a>
+                                <a href="ver_anexo.php?id=<?= $pv['id'] ?>&tipo=pos_venda" class="btn btn-azul" style="padding:4px 10px; font-size:0.78em;">Ver Anexo</a>
                             <?php else: ?>
                                 <small style="color:#9ca3af;">—</small>
                             <?php endif; ?>
