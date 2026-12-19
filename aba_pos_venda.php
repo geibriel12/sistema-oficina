@@ -69,6 +69,7 @@ krsort($mesesDisponiveis);
     .filtros-pv { grid-template-columns: 1fr; }
 }
 </style>
+
 <div class="card" style="border-top: 4px solid #dc2626;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -116,7 +117,6 @@ krsort($mesesDisponiveis);
         <button type="submit" class="btn-shineray">Registrar Custo de Pós-Venda</button>
     </form>
 </div>
-
 <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <h3 style="margin:0;">Histórico de Custos de Pós-Venda</h3>
@@ -146,6 +146,7 @@ krsort($mesesDisponiveis);
 
         <button type="button" class="btn" style="background:#e2e8f0; color:#1e293b; padding:8px 14px;" onclick="limparFiltrosPV()">Limpar</button>
     </div>
+
     <div style="overflow-x:auto;">
         <table>
             <thead>
@@ -178,7 +179,7 @@ krsort($mesesDisponiveis);
                         <td style="color:#dc2626;"><strong><?= formatarRS($pv['valor']) ?></strong></td>
                         <td>
                             <?php if ($temAnexo === 'sim'): ?>
-                                <span class="badge bg-concluido">Anexado</span>
+                                <a href="ver_anexo.php?id=<?= $pv['id'] ?>&tipo=pos_venda" target="_blank" class="btn btn-azul" style="padding:4px 8px; font-size:0.78em;">Ver Anexo</a>
                             <?php else: ?>
                                 <small style="color:#9ca3af;">—</small>
                             <?php endif; ?>
