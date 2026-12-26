@@ -1,4 +1,4 @@
- <?php
+<?php
 // Trava de senha Hadade
 if (isset($_POST['senha_adm'])) {
     if ($_POST['senha_adm'] === 'Hadade') {
@@ -28,6 +28,16 @@ if (empty($_SESSION['adm_liberado'])):
 <?php
 return;
 endif;
+
+// Garante que a coluna 'observacao' exista em ordens_servico e vendas_produtos
+$chkObsOS = $conn->query("SHOW COLUMNS FROM ordens_servico LIKE 'observacao'");
+if ($chkObsOS && $chkObsOS->num_rows === 0) {
+    $conn->query("ALTER TABLE ordens_servico ADD COLUMN observacao TEXT NULL");
+}
+$chkObsVP = $conn->query("SHOW COLUMNS FROM vendas_produtos LIKE 'observacao'");
+if ($chkObsVP && $chkObsVP->num_rows === 0) {
+    $conn->query("ALTER TABLE vendas_produtos ADD COLUMN observacao TEXT NULL");
+}
 
 // Filtro Global de Mês e Ano (padrão: mês e ano atuais; '0' exibe todos)
 $filtroMes = isset($_GET['f_mes']) ? (int)$_GET['f_mes'] : (int)date('m');
@@ -96,8 +106,17 @@ if (isset($_GET['remover_peca'])) {
     $conn->query("DELETE FROM estoque_pecas WHERE id = " . (int)$_GET['remover_peca']);
     $msg = "Peça removida do estoque.";
 }
+// 3A. SALVAR OBSERVAÇÃO RÁPIDA — VENDA DIRETA
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_obs_vp'])) {
+    $id  = (int)$_POST['id'];
+    $obs = trim($_POST['observacao'] ?? '');
+    $stmt = $conn->prepare("UPDATE vendas_produtos SET observacao=? WHERE id=?");
+    $stmt->bind_param("si", $obs, $id);
+    $stmt->execute();
+    $msg = "Observação da venda salva com sucesso.";
+}
 
-// 3. EDIÇÃO RÁPIDA — VENDA DIRETA DE PRODUTO
+// 3B. EDIÇÃO RÁPIDA COMPLETA — VENDA DIRETA DE PRODUTO
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_vp_rapido'])) {
     $id         = (int)$_POST['id'];
     $dataVenda  = $_POST['data_venda'];
@@ -106,13 +125,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_vp_rapido'])) 
     $qtd        = (int)$_POST['quantidade'];
     $valTotal   = (float)str_replace(',', '.', $_POST['valor_total']);
     $custoTotal = (float)str_replace(',', '.', $_POST['custo_total']);
+    $obs        = trim($_POST['observacao'] ?? '');
     $lucro      = $valTotal - $custoTotal;
 
-    $stmt = $conn->prepare("UPDATE vendas_produtos SET data_venda=?, canal_venda=?, nome_produto=?, quantidade=?, valor_total=?, custo_total=?, lucro=? WHERE id=?");
-    $stmt->bind_param("sssidddi", $dataVenda, $canal, $produto, $qtd, $valTotal, $custoTotal, $lucro, $id);
+    $stmt = $conn->prepare("UPDATE vendas_produtos SET data_venda=?, canal_venda=?, nome_produto=?, quantidade=?, valor_total=?, custo_total=?, lucro=?, observacao=? WHERE id=?");
+    $stmt->bind_param("sssidddsi", $dataVenda, $canal, $produto, $qtd, $valTotal, $custoTotal, $lucro, $obs, $id);
     $stmt->execute();
-    $msg = "Venda direta atualizada e despesa recalculada.";
+    $msg = "Venda direta atualizada com sucesso.";
 }
+
 // 4. EDIÇÃO RÁPIDA — PEÇA LANÇADA EM OS
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_po_rapido'])) {
     $id         = (int)$_POST['id'];
@@ -130,7 +151,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_po_rapido'])) 
     $msg = "Peça da OS #$osId atualizada.";
 }
 
-// 5. EDIÇÃO RÁPIDA — ORDEM DE SERVIÇO
+// 5A. SALVAR OBSERVAÇÃO RÁPIDA — ORDEM DE SERVIÇO
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_obs_os'])) {
+    $id  = (int)$_POST['id'];
+    $obs = trim($_POST['observacao'] ?? '');
+    $stmt = $conn->prepare("UPDATE ordens_servico SET observacao=? WHERE id=?");
+    $stmt->bind_param("si", $obs, $id);
+    $stmt->execute();
+    $msg = "Observação da OS #$id salva com sucesso.";
+}
+
+// 5B. EDIÇÃO RÁPIDA COMPLETA — ORDEM DE SERVIÇO
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_os_rapido'])) {
     $id         = (int)$_POST['id'];
     $dataEnt    = $_POST['data_entrada'];
@@ -139,9 +170,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_os_rapido'])) 
     $status     = trim($_POST['status']);
     $valServico = (float)str_replace(',', '.', $_POST['valor_servico']);
     $gastoExc   = (float)str_replace(',', '.', $_POST['gasto_excedente']);
+    $obs        = trim($_POST['observacao'] ?? '');
 
-    $stmt = $conn->prepare("UPDATE ordens_servico SET data_entrada=?, cliente=?, modelo_moto=?, status=?, valor_servico=?, gasto_excedente=? WHERE id=?");
-    $stmt->bind_param("ssssddi", $dataEnt, $cliente, $modelo, $status, $valServico, $gastoExc, $id);
+    $stmt = $conn->prepare("UPDATE ordens_servico SET data_entrada=?, cliente=?, modelo_moto=?, status=?, valor_servico=?, gasto_excedente=?, observacao=? WHERE id=?");
+    $stmt->bind_param("ssssddsi", $dataEnt, $cliente, $modelo, $status, $valServico, $gastoExc, $obs, $id);
     $stmt->execute();
     $msg = "Ordem de serviço #$id atualizada.";
 }
@@ -158,7 +190,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['salvar_logo'])) {
         $msg = "Logomarca atualizada com sucesso.";
     }
 }
-
 // Cláusulas WHERE do filtro de Mês/Ano
 $whereOS = "1=1";
 $whereVP = "1=1";
@@ -236,7 +267,7 @@ $lucroProdutos       = $faturamentoProdutos - $despesasProdutos;
 $pecasLista = $conn->query("SELECT * FROM estoque_pecas ORDER BY id DESC");
 
 $servicosLista = $conn->query("SELECT 
-    o.id, o.data_entrada, o.cliente, o.modelo_moto, o.chassi, o.valor_servico, o.gasto_excedente, o.status,
+    o.id, o.data_entrada, o.cliente, o.modelo_moto, o.chassi, o.valor_servico, o.gasto_excedente, o.status, o.observacao,
     (LENGTH(o.comprovante_pagamento) > 0) AS tem_pagto,
     (LENGTH(o.comprovante_gasto) > 0) AS tem_gasto,
     (SELECT $sqlExprVendaPecaOS FROM os_pecas_usadas u LEFT JOIN estoque_pecas e ON e.id = u.peca_id WHERE u.os_id = o.id) AS valor_venda_pecas
@@ -404,22 +435,25 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
             <tbody>
                 <?php while($p = $pecasLista->fetch_assoc()): 
                     $vVenda = (float)$p['valor_venda'] > 0 ? (float)$p['valor_venda'] : round((float)$p['valor_unitario'] * 2.30, 2);
+                    $formEstId = "form_est_" . $p['id'];
                 ?>
                 <?php if ($editEstId === (int)$p['id']): ?>
                 <tr style="background:#fef9c3;">
-                    <form method="POST" action="<?= urlAdm(['ver_est' => 1]) ?>">
-                        <input type="hidden" name="editar_peca_rapido" value="1">
-                        <input type="hidden" name="id" value="<?= $p['id'] ?>">
-                        <td><input type="text" name="codigo" value="<?= htmlspecialchars($p['codigo']) ?>" style="margin:0; padding:6px; width:80px;"></td>
-                        <td><input type="text" name="nome_peca" value="<?= htmlspecialchars($p['nome_peca']) ?>" required style="margin:0; padding:6px;"></td>
-                        <td><input type="number" name="quantidade" value="<?= $p['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
-                        <td><input type="number" step="0.01" name="valor_unitario" value="<?= $p['valor_unitario'] ?>" required style="margin:0; padding:6px; width:85px;"></td>
-                        <td><input type="number" step="0.01" name="valor_venda" value="<?= $vVenda ?>" required style="margin:0; padding:6px; width:85px;"></td>
-                        <td style="white-space:nowrap;">
-                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
-                            <a href="<?= urlAdm(['ver_est' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
-                        </td>
-                    </form>
+                    <td>
+                        <form id="<?= $formEstId ?>" method="POST" action="<?= urlAdm(['ver_est' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="editar_peca_rapido" value="1">
+                            <input type="hidden" name="id" value="<?= $p['id'] ?>">
+                        </form>
+                        <input form="<?= $formEstId ?>" type="text" name="codigo" value="<?= htmlspecialchars($p['codigo']) ?>" style="margin:0; padding:6px; width:80px;">
+                    </td>
+                    <td><input form="<?= $formEstId ?>" type="text" name="nome_peca" value="<?= htmlspecialchars($p['nome_peca']) ?>" required style="margin:0; padding:6px;"></td>
+                    <td><input form="<?= $formEstId ?>" type="number" name="quantidade" value="<?= $p['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
+                    <td><input form="<?= $formEstId ?>" type="number" step="0.01" name="valor_unitario" value="<?= $p['valor_unitario'] ?>" required style="margin:0; padding:6px; width:85px;"></td>
+                    <td><input form="<?= $formEstId ?>" type="number" step="0.01" name="valor_venda" value="<?= $vVenda ?>" required style="margin:0; padding:6px; width:85px;"></td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formEstId ?>" type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
+                        <a href="<?= urlAdm(['ver_est' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
+                    </td>
                 </tr>
                 <?php else: ?>
                 <tr>
@@ -444,7 +478,7 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
             <h3 style="margin:0;">Movimentação Completa de Produtos (Vendas + Serviços)</h3>
-            <small style="color:#64748b;">Edição rápida e despesas debitadas nas vendas diretas e peças de OS</small>
+            <small style="color:#64748b;">Edição rápida, observações e despesas debitadas nas vendas diretas e peças de OS</small>
         </div>
         <a href="<?= linkToggleAdm('ver_vp', $ver_vp) ?>" class="btn <?= $ver_vp ? 'btn-laranja' : 'btn-shineray' ?>">
             <?= $ver_vp ? 'Ocultar' : 'Visualizar' ?>
@@ -456,36 +490,41 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
     <div style="overflow-x:auto; margin-bottom:20px;">
         <table>
             <thead>
-                <tr><th>Data</th><th>Canal</th><th>Produto</th><th>Qtd.</th><th>Total Venda</th><th>Custo</th><th>Lucro</th><th>Anexo</th><th>Ação</th></tr>
+                <tr><th>Data</th><th>Canal</th><th>Produto</th><th>Qtd.</th><th>Total Venda</th><th>Custo</th><th>Lucro</th><th>Observação</th><th>Anexo</th><th>Ação</th></tr>
             </thead>
             <tbody>
                 <?php if (!$vendasProdLista || $vendasProdLista->num_rows === 0): ?>
-                    <tr><td colspan="9" style="text-align:center; color:#6b7280;">Nenhuma venda direta registrada neste período.</td></tr>
+                    <tr><td colspan="10" style="text-align:center; color:#6b7280;">Nenhuma venda direta registrada neste período.</td></tr>
                 <?php endif; ?>
-                <?php while($vp = $vendasProdLista->fetch_assoc()): ?>
+                <?php while($vp = $vendasProdLista->fetch_assoc()): 
+                    $formVpId = "form_vp_" . $vp['id'];
+                ?>
                 <?php if ($editVpId === (int)$vp['id']): ?>
                 <tr style="background:#fef9c3;">
-                    <form method="POST" action="<?= urlAdm(['ver_vp' => 1]) ?>">
-                        <input type="hidden" name="editar_vp_rapido" value="1">
-                        <input type="hidden" name="id" value="<?= $vp['id'] ?>">
-                        <td><input type="date" name="data_venda" value="<?= $vp['data_venda'] ?>" required style="margin:0; padding:6px;"></td>
-                        <td>
-                            <select name="canal_venda" style="margin:0; padding:6px;">
-                                <option value="Loja Física" <?= $vp['canal_venda']==='Loja Física'?'selected':'' ?>>Loja Física</option>
-                                <option value="Mercado Livre" <?= $vp['canal_venda']==='Mercado Livre'?'selected':'' ?>>Mercado Livre</option>
-                            </select>
-                        </td>
-                        <td><input type="text" name="nome_produto" value="<?= htmlspecialchars($vp['nome_produto']) ?>" required style="margin:0; padding:6px;"></td>
-                        <td><input type="number" name="quantidade" value="<?= $vp['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
-                        <td><input type="number" step="0.01" name="valor_total" value="<?= $vp['valor_total'] ?>" required style="margin:0; padding:6px; width:90px;"></td>
-                        <td><input type="number" step="0.01" name="custo_total" value="<?= $vp['custo_total'] ?>" required style="margin:0; padding:6px; width:90px;"></td>
-                        <td><em>Auto</em></td>
-                        <td>—</td>
-                        <td style="white-space:nowrap;">
-                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
-                            <a href="<?= urlAdm(['ver_vp' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
-                        </td>
-                    </form>
+                    <td>
+                        <form id="<?= $formVpId ?>" method="POST" action="<?= urlAdm(['ver_vp' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="editar_vp_rapido" value="1">
+                            <input type="hidden" name="id" value="<?= $vp['id'] ?>">
+                        </form>
+                        <input form="<?= $formVpId ?>" type="date" name="data_venda" value="<?= $vp['data_venda'] ?>" required style="margin:0; padding:6px;">
+                    </td>
+                    <td>
+                        <select form="<?= $formVpId ?>" name="canal_venda" style="margin:0; padding:6px;">
+                            <option value="Loja Física" <?= $vp['canal_venda']==='Loja Física'?'selected':'' ?>>Loja Física</option>
+                            <option value="Mercado Livre" <?= $vp['canal_venda']==='Mercado Livre'?'selected':'' ?>>Mercado Livre</option>
+                        </select>
+                    </td>
+                    <td><input form="<?= $formVpId ?>" type="text" name="nome_produto" value="<?= htmlspecialchars($vp['nome_produto']) ?>" required style="margin:0; padding:6px;"></td>
+                    <td><input form="<?= $formVpId ?>" type="number" name="quantidade" value="<?= $vp['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
+                    <td><input form="<?= $formVpId ?>" type="number" step="0.01" name="valor_total" value="<?= $vp['valor_total'] ?>" required style="margin:0; padding:6px; width:85px;"></td>
+                    <td><input form="<?= $formVpId ?>" type="number" step="0.01" name="custo_total" value="<?= $vp['custo_total'] ?>" required style="margin:0; padding:6px; width:85px;"></td>
+                    <td><em>Auto</em></td>
+                    <td><input form="<?= $formVpId ?>" type="text" name="observacao" value="<?= htmlspecialchars($vp['observacao'] ?? '') ?>" placeholder="Digite..." style="margin:0; padding:6px; min-width:140px;"></td>
+                    <td>—</td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formVpId ?>" type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
+                        <a href="<?= urlAdm(['ver_vp' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
+                    </td>
                 </tr>
                 <?php else: ?>
                 <tr>
@@ -497,11 +536,19 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
                     <td style="color:#d90429;">- <?= formatarRS($vp['custo_total']) ?></td>
                     <td style="color:#198754;"><strong><?= formatarRS($vp['lucro']) ?></strong></td>
                     <td>
+                        <form id="<?= $formVpId ?>" method="POST" action="<?= urlAdm(['ver_vp' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="salvar_obs_vp" value="1">
+                            <input type="hidden" name="id" value="<?= $vp['id'] ?>">
+                        </form>
+                        <input form="<?= $formVpId ?>" type="text" name="observacao" value="<?= htmlspecialchars($vp['observacao'] ?? '') ?>" placeholder="Adicionar obs..." style="margin:0; padding:5px 8px; min-width:150px; font-size:0.85em;">
+                    </td>
+                    <td>
                         <?php if(!empty($vp['tem_comp'])): ?>
                             <a href="ver_anexo.php?id=<?= $vp['id'] ?>&tipo=venda_produto" target="_blank" class="btn btn-azul" style="padding:4px 8px; font-size:0.8em;">Ver Anexo</a>
                         <?php else: ?>—<?php endif; ?>
                     </td>
-                    <td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formVpId ?>" type="submit" class="btn btn-verde" style="padding:4px 8px; font-size:0.8em;">Salvar</button>
                         <a href="<?= urlAdm(['ver_vp' => 1, 'edit_vp' => $vp['id']]) ?>" class="btn btn-azul" style="padding:4px 8px; font-size:0.8em;">Editar</a>
                     </td>
                 </tr>
@@ -510,7 +557,6 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
             </tbody>
         </table>
     </div>
-
     <h4 style="margin-bottom:6px; color:#1e293b;">Peças Lançadas nos Serviços da Oficina (OS)</h4>
     <div style="overflow-x:auto;">
         <table>
@@ -527,25 +573,28 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
                         : (((float)$po['estoque_venda'] > 0 ? (float)$po['estoque_venda'] : round((float)$po['valor_total'] * 2.30, 2)) * (int)$po['quantidade']);
                     $vCustoItem = (float)$po['valor_total'];
                     $vLucroItem = $vVendaItem - $vCustoItem;
+                    $formPoId = "form_po_" . $po['id'];
                 ?>
                 <?php if ($editPoId === (int)$po['id']): ?>
                 <tr style="background:#fef9c3;">
-                    <form method="POST" action="<?= urlAdm(['ver_vp' => 1]) ?>">
-                        <input type="hidden" name="editar_po_rapido" value="1">
-                        <input type="hidden" name="id" value="<?= $po['id'] ?>">
-                        <input type="hidden" name="os_id" value="<?= $po['os_id'] ?>">
-                        <td><?= $po['data_entrada'] ? date('d/m/Y', strtotime($po['data_entrada'])) : '-' ?></td>
-                        <td><strong>OS #<?= $po['os_id'] ?></strong> — <?= htmlspecialchars($po['cliente'] ?? '') ?></td>
-                        <td><input type="text" name="nome_peca" value="<?= htmlspecialchars($po['nome_peca']) ?>" required style="margin:0; padding:6px;"></td>
-                        <td><input type="number" name="quantidade" value="<?= $po['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
-                        <td><input type="number" step="0.01" name="valor_venda_total" value="<?= $vVendaItem ?>" required style="margin:0; padding:6px; width:90px;"></td>
-                        <td><input type="number" step="0.01" name="valor_total" value="<?= $vCustoItem ?>" required style="margin:0; padding:6px; width:90px;"></td>
-                        <td><em>Auto</em></td>
-                        <td style="white-space:nowrap;">
-                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
-                            <a href="<?= urlAdm(['ver_vp' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
-                        </td>
-                    </form>
+                    <td>
+                        <form id="<?= $formPoId ?>" method="POST" action="<?= urlAdm(['ver_vp' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="editar_po_rapido" value="1">
+                            <input type="hidden" name="id" value="<?= $po['id'] ?>">
+                            <input type="hidden" name="os_id" value="<?= $po['os_id'] ?>">
+                        </form>
+                        <?= $po['data_entrada'] ? date('d/m/Y', strtotime($po['data_entrada'])) : '-' ?>
+                    </td>
+                    <td><strong>OS #<?= $po['os_id'] ?></strong> — <?= htmlspecialchars($po['cliente'] ?? '') ?></td>
+                    <td><input form="<?= $formPoId ?>" type="text" name="nome_peca" value="<?= htmlspecialchars($po['nome_peca']) ?>" required style="margin:0; padding:6px;"></td>
+                    <td><input form="<?= $formPoId ?>" type="number" name="quantidade" value="<?= $po['quantidade'] ?>" required style="margin:0; padding:6px; width:65px;"></td>
+                    <td><input form="<?= $formPoId ?>" type="number" step="0.01" name="valor_venda_total" value="<?= $vVendaItem ?>" required style="margin:0; padding:6px; width:90px;"></td>
+                    <td><input form="<?= $formPoId ?>" type="number" step="0.01" name="valor_total" value="<?= $vCustoItem ?>" required style="margin:0; padding:6px; width:90px;"></td>
+                    <td><em>Auto</em></td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formPoId ?>" type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
+                        <a href="<?= urlAdm(['ver_vp' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
+                    </td>
                 </tr>
                 <?php else: ?>
                 <tr>
@@ -582,45 +631,59 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
     <div style="overflow-x:auto;">
         <table>
             <thead>
-                <tr><th>Data</th><th>Cliente / Moto</th><th>Status</th><th>Cobrado</th><th>Despesas</th><th>Lucro</th><th>Anexos</th><th>Ação</th></tr>
+                <tr>
+                    <th>Data</th>
+                    <th>Cliente / Moto</th>
+                    <th>Status</th>
+                    <th>Cobrado</th>
+                    <th>Despesas</th>
+                    <th>Lucro</th>
+                    <th>Observação</th>
+                    <th>Anexos</th>
+                    <th>Ação</th>
+                </tr>
             </thead>
             <tbody>
                 <?php if (!$servicosLista || $servicosLista->num_rows === 0): ?>
-                    <tr><td colspan="8" style="text-align:center; color:#6b7280;">Nenhuma ordem de serviço registrada neste período.</td></tr>
+                    <tr><td colspan="9" style="text-align:center; color:#6b7280;">Nenhuma ordem de serviço registrada neste período.</td></tr>
                 <?php endif; ?>
                 <?php while($s = $servicosLista->fetch_assoc()): 
                     $despesaOS = (float)$s['valor_venda_pecas'] + (float)$s['gasto_excedente'];
                     $lucroOS   = (float)$s['valor_servico'] - $despesaOS;
+                    $formOsId  = "form_os_" . $s['id'];
                 ?>
                 <?php if ($editOsId === (int)$s['id']): ?>
                 <tr style="background:#fef9c3;">
-                    <form method="POST" action="<?= urlAdm(['ver_os' => 1]) ?>">
-                        <input type="hidden" name="editar_os_rapido" value="1">
-                        <input type="hidden" name="id" value="<?= $s['id'] ?>">
-                        <td><input type="date" name="data_entrada" value="<?= $s['data_entrada'] ?>" required style="margin:0; padding:6px;"></td>
-                        <td>
-                            <input type="text" name="cliente" value="<?= htmlspecialchars($s['cliente']) ?>" required style="margin:0 0 4px 0; padding:5px;">
-                            <input type="text" name="modelo_moto" value="<?= htmlspecialchars($s['modelo_moto']) ?>" required style="margin:0; padding:5px;">
-                        </td>
-                        <td>
-                            <select name="status" style="margin:0; padding:6px;">
-                                <option value="Na Fila" <?= $s['status']==='Na Fila'?'selected':'' ?>>Na Fila</option>
-                                <option value="Em Andamento" <?= $s['status']==='Em Andamento'?'selected':'' ?>>Em Andamento</option>
-                                <option value="Concluído" <?= $s['status']==='Concluído'?'selected':'' ?>>Concluído</option>
-                            </select>
-                        </td>
-                        <td><input type="number" step="0.01" name="valor_servico" value="<?= $s['valor_servico'] ?>" required style="margin:0; padding:6px; width:90px;"></td>
-                        <td>
-                            <small style="display:block; color:#64748b;">Peças: <?= formatarRS($s['valor_venda_pecas']) ?></small>
-                            <input type="number" step="0.01" name="gasto_excedente" value="<?= $s['gasto_excedente'] ?>" placeholder="Gasto extra" style="margin:2px 0 0 0; padding:5px; width:90px;">
-                        </td>
-                        <td><em>Auto</em></td>
-                        <td>—</td>
-                        <td style="white-space:nowrap;">
-                            <button type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
-                            <a href="<?= urlAdm(['ver_os' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
-                        </td>
-                    </form>
+                    <td>
+                        <form id="<?= $formOsId ?>" method="POST" action="<?= urlAdm(['ver_os' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="editar_os_rapido" value="1">
+                            <input type="hidden" name="id" value="<?= $s['id'] ?>">
+                        </form>
+                        <input form="<?= $formOsId ?>" type="date" name="data_entrada" value="<?= $s['data_entrada'] ?>" required style="margin:0; padding:6px;">
+                    </td>
+                    <td>
+                        <input form="<?= $formOsId ?>" type="text" name="cliente" value="<?= htmlspecialchars($s['cliente']) ?>" required style="margin:0 0 4px 0; padding:5px;">
+                        <input form="<?= $formOsId ?>" type="text" name="modelo_moto" value="<?= htmlspecialchars($s['modelo_moto']) ?>" required style="margin:0; padding:5px;">
+                    </td>
+                    <td>
+                        <select form="<?= $formOsId ?>" name="status" style="margin:0; padding:6px;">
+                            <option value="Na Fila" <?= $s['status']==='Na Fila'?'selected':'' ?>>Na Fila</option>
+                            <option value="Em Andamento" <?= $s['status']==='Em Andamento'?'selected':'' ?>>Em Andamento</option>
+                            <option value="Concluído" <?= $s['status']==='Concluído'?'selected':'' ?>>Concluído</option>
+                        </select>
+                    </td>
+                    <td><input form="<?= $formOsId ?>" type="number" step="0.01" name="valor_servico" value="<?= $s['valor_servico'] ?>" required style="margin:0; padding:6px; width:90px;"></td>
+                    <td>
+                        <small style="display:block; color:#64748b;">Peças: <?= formatarRS($s['valor_venda_pecas']) ?></small>
+                        <input form="<?= $formOsId ?>" type="number" step="0.01" name="gasto_excedente" value="<?= $s['gasto_excedente'] ?>" placeholder="Gasto extra" style="margin:2px 0 0 0; padding:5px; width:90px;">
+                    </td>
+                    <td><em>Auto</em></td>
+                    <td><input form="<?= $formOsId ?>" type="text" name="observacao" value="<?= htmlspecialchars($s['observacao'] ?? '') ?>" placeholder="Digite..." style="margin:0; padding:6px; min-width:160px;"></td>
+                    <td>—</td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formOsId ?>" type="submit" class="btn btn-verde" style="padding:5px 10px; font-size:0.8em;">Salvar</button>
+                        <a href="<?= urlAdm(['ver_os' => 1]) ?>" class="btn" style="background:#e5e7eb; color:#111; padding:5px 8px; font-size:0.8em;">Cancelar</a>
+                    </td>
                 </tr>
                 <?php else: ?>
                 <tr>
@@ -635,11 +698,19 @@ $editOsId  = isset($_GET['edit_os'])  ? (int)$_GET['edit_os']  : 0;
                         <?php endif; ?>
                     </td>
                     <td style="color:#198754;"><strong><?= formatarRS($lucroOS) ?></strong></td>
+                    <td>
+                        <form id="<?= $formOsId ?>" method="POST" action="<?= urlAdm(['ver_os' => 1]) ?>" style="margin:0;">
+                            <input type="hidden" name="salvar_obs_os" value="1">
+                            <input type="hidden" name="id" value="<?= $s['id'] ?>">
+                        </form>
+                        <input form="<?= $formOsId ?>" type="text" name="observacao" value="<?= htmlspecialchars($s['observacao'] ?? '') ?>" placeholder="Digitar observação..." style="margin:0; padding:6px 8px; min-width:160px; font-size:0.85em;">
+                    </td>
                     <td style="white-space:nowrap;">
                         <?php if(!empty($s['tem_pagto'])): ?><a href="ver_anexo.php?id=<?= $s['id'] ?>&tipo=pagto" target="_blank" class="btn btn-verde" style="padding:4px 8px; font-size:0.8em;">Pagamento</a><?php endif; ?>
                         <?php if(!empty($s['tem_gasto'])): ?><a href="ver_anexo.php?id=<?= $s['id'] ?>&tipo=gasto" target="_blank" class="btn btn-laranja" style="padding:4px 8px; font-size:0.8em;">Nota Gasto</a><?php endif; ?>
                     </td>
-                    <td>
+                    <td style="white-space:nowrap;">
+                        <button form="<?= $formOsId ?>" type="submit" class="btn btn-verde" style="padding:4px 8px; font-size:0.8em;">Salvar</button>
                         <a href="<?= urlAdm(['ver_os' => 1, 'edit_os' => $s['id']]) ?>" class="btn btn-azul" style="padding:4px 8px; font-size:0.8em;">Editar</a>
                     </td>
                 </tr>
