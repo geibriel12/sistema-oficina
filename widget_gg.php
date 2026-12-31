@@ -2,24 +2,27 @@
 <style>
 #gg-fab {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    bottom: 18px;
+    right: 18px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    padding: 0;
     background: linear-gradient(135deg, #d90429, #9b001c);
     color: #fff;
     border: 2px solid #fff;
-    border-radius: 50px;
-    padding: 12px 20px;
-    font-weight: 800;
-    font-size: 0.95em;
-    box-shadow: 0 8px 25px rgba(217, 4, 41, 0.45);
+    font-weight: 900;
+    font-size: 0.85em;
+    letter-spacing: 0.5px;
+    box-shadow: 0 6px 18px rgba(217, 4, 41, 0.45);
     cursor: pointer;
     z-index: 9998;
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
     transition: transform 0.2s;
 }
-#gg-fab:hover { transform: scale(1.05); }
+#gg-fab:hover { transform: scale(1.08); }
 
 #gg-janela {
     position: fixed;
@@ -178,7 +181,7 @@
 }
 </style>
 
-<button id="gg-fab" onclick="toggleGG()">🤖 GG Assistente</button>
+<button id="gg-fab" onclick="toggleGG()" title="GG Assistente">GG</button>
 
 <div id="gg-janela">
     <div class="gg-topo">
