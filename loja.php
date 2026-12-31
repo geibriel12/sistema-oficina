@@ -157,5 +157,6 @@ document.querySelectorAll('.menu-link[data-aba]').forEach(link => {
     });
 });
 </script>
+    <?php include 'widget_gg.php'; ?>
 </body>
 </html>

@@ -82,5 +82,7 @@ $cfg = $conn->query("SELECT * FROM config_oficina WHERE id = 1")->fetch_assoc();
         navigator.serviceWorker.register('/sw.js');
     }
 </script>
+</script>
+    <?php include 'widget_gg.php'; ?>
 </body>
 </html>
