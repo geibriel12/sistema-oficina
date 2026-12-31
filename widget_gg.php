@@ -182,7 +182,6 @@
 </style>
 
 <button id="gg-fab" onclick="toggleGG()" title="GG Assistente">GG</button>
-
 <div id="gg-janela">
     <div class="gg-topo">
         <div class="gg-topo-info">
