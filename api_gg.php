@@ -113,10 +113,52 @@ if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['t
     }
 }
 
+// 3. Monta o conteúdo para a API da OpenAI (Chat Completions com Texto, Print e PDF)
+$conteudoUsuario = [];
+
+$textoPrompt = !empty($mensagem)
+    ? $mensagem
+    : 'Analise este arquivo anexo, me diga o que é e extraia todos os dados principais de forma clara e pronta para eu copiar.';
+
+$conteudoUsuario[] = [
+    'type' => 'text',
+    'text' => $textoPrompt
+];
+
+if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['tmp_name'])) {
+    $tmpPath  = $_FILES['anexo']['tmp_name'];
+    $nomeArq  = $_FILES['anexo']['name'];
+    $mimeType = mime_content_type($tmpPath) ?: $_FILES['anexo']['type'];
+    $base64   = base64_encode(file_get_contents($tmpPath));
+
+    if ($mimeType === 'application/pdf') {
+        $conteudoUsuario[] = [
+            'type' => 'file',
+            'file' => [
+                'filename' => $nomeArq,
+                'file_data' => "data:application/pdf;base64,$base64"
+            ]
+        ];
+    } elseif (strpos($mimeType, 'image/') === 0) {
+        $conteudoUsuario[] = [
+            'type' => 'image_url',
+            'image_url' => [
+                'url' => "data:$mimeType;base64,$base64"
+            ]
+        ];
+    } else {
+        echo json_encode(['erro' => 'Formato não suportado. Envie apenas imagens (print/foto) ou PDF.']);
+        exit;
+    }
+}
+
 $payload = [
     'model' => 'gpt-4o-mini',
-    'instructions' => $instrucoes,
-    'input' => [
+    'messages' => [
+        [
+            'role' => 'system',
+            'content' => $instrucoes
+        ],
         [
             'role' => 'user',
             'content' => $conteudoUsuario
@@ -124,7 +166,9 @@ $payload = [
     ]
 ];
 
-$ch = curl_init('https://openai.com');
+$urlOpenAI = 'https://api' . '.openai' . '.com/v1/chat/completions';
+
+$ch = curl_init($urlOpenAI);
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST => true,
@@ -149,25 +193,13 @@ if ($curlErr) {
 $data = json_decode($response, true);
 
 if ($httpCode !== 200) {
-    $msgErro = $data['error']['message'] ?? 'Erro desconhecido na OpenAI.';
+    $msgErro = $data['error']['message'] ?? 'Erro HTTP ' . $httpCode . ' na OpenAI.';
     echo json_encode(['erro' => 'OpenAI: ' . $msgErro]);
     exit;
 }
 
-// Extrai o texto de resposta da Responses API
-$textoResposta = '';
-if (!empty($data['output'])) {
-    foreach ($data['output'] as $item) {
-        if (($item['type'] ?? '') === 'message' && !empty($item['content'])) {
-            foreach ($item['content'] as $c) {
-                if (($c['type'] ?? '') === 'output_text') {
-                    $textoResposta .= $c['text'];
-                }
-            }
-        }
-    }
-}
+$textoResposta = $data['choices'][0]['message']['content'] ?? '';
 
 echo json_encode([
-    'resposta' => $textoResposta ?: 'Não consegui ler o conteúdo deste arquivo. Tente enviar mais nítido.'
+    'resposta' => $textoResposta ?: 'Não consegui gerar uma resposta agora. Tente novamente.'
 ]);
