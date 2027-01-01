@@ -123,72 +123,79 @@ function executarLancarEstoque($conn, $args) {
 
 // Ferramenta 2: Consultar Qualquer Mês Passado, Estoque, Vendedores ou Oficina
 function executarConsultarSistema($conn, $args) {
-    $mesRef = trim($args['mes_referencia'] ?? ''); // Ex: 2026-12
+    $mesRef = trim($args['mes_referencia'] ?? '');
     $resultado = [];
 
-    if (!empty($mesRef)) {
-        // Resumo de vendas de motos no mês pedido
-        $stmt = $conn->prepare("SELECT COUNT(*) AS qtd, COALESCE(SUM(total),0) AS faturamento FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ?");
-        $stmt->bind_param('ss', $mesRef, $mesRef);
-        $stmt->execute();
-        $resultado['vendas_motos_mes'] = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
+    try {
+        if (!empty($mesRef)) {
+            $stmt = $conn->prepare("SELECT COUNT(*) AS qtd, COALESCE(SUM(total),0) AS faturamento FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ?");
+            if ($stmt) {
+                $stmt->bind_param('ss', $mesRef, $mesRef);
+                $stmt->execute();
+                $resultado['vendas_motos_mes'] = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+            }
 
-        // Ranking de vendedores no mês
-        $vendedores = [];
-        $qV = $conn->prepare("SELECT vendedor, COUNT(*) AS qtd, COALESCE(SUM(total),0) AS total FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? GROUP BY vendedor ORDER BY qtd DESC");
-        $qV->bind_param('ss', $mesRef, $mesRef);
-        $qV->execute();
-        $resV = $qV->get_result();
-        while ($r = $resV->fetch_assoc()) $vendedores[] = $r;
-        $qV->close();
-        $resultado['vendas_por_vendedor'] = $vendedores;
+            $vendedores = [];
+            $qV = $conn->prepare("SELECT vendedor, COUNT(*) AS qtd, COALESCE(SUM(total),0) AS total FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? GROUP BY vendedor ORDER BY qtd DESC");
+            if ($qV) {
+                $qV->bind_param('ss', $mesRef, $mesRef);
+                $qV->execute();
+                $resV = $qV->get_result();
+                while ($r = $resV->fetch_assoc()) $vendedores[] = $r;
+                $qV->close();
+            }
+            $resultado['vendas_por_vendedor'] = $vendedores;
 
-        // Modelos mais vendidos no mês
-        $modelos = [];
-        $qM = $conn->prepare("SELECT modelo, COUNT(*) AS qtd FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? GROUP BY modelo ORDER BY qtd DESC LIMIT 10");
-        $qM->bind_param('ss', $mesRef, $mesRef);
-        $qM->execute();
-        $resM = $qM->get_result();
-        while ($r = $resM->fetch_assoc()) $modelos[] = $r;
-        $qM->close();
-        $resultado['modelos_vendidos_mes'] = $modelos;
+            $modelos = [];
+            $qM = $conn->prepare("SELECT modelo, COUNT(*) AS qtd FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? GROUP BY modelo ORDER BY qtd DESC LIMIT 10");
+            if ($qM) {
+                $qM->bind_param('ss', $mesRef, $mesRef);
+                $qM->execute();
+                $resM = $qM->get_result();
+                while ($r = $resM->fetch_assoc()) $modelos[] = $r;
+                $qM->close();
+            }
+            $resultado['modelos_vendidos_mes'] = $modelos;
 
-        // Lista resumida das vendas do mês
-        $listaVendas = [];
-        $qL = $conn->prepare("SELECT data_venda, cliente, modelo, cor, chassi, vendedor, total FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? ORDER BY data_venda DESC LIMIT 50");
-        $qL->bind_param('ss', $mesRef, $mesRef);
-        $qL->execute();
-        $resL = $qL->get_result();
-        while ($r = $resL->fetch_assoc()) $listaVendas[] = $r;
-        $qL->close();
-        $resultado['lista_vendas'] = $listaVendas;
+            $listaVendas = [];
+            $qL = $conn->prepare("SELECT data_venda, cliente, modelo, cor, chassi, vendedor, total FROM vendas_motos WHERE mes_referencia = ? OR DATE_FORMAT(data_venda, '%Y-%m') = ? ORDER BY data_venda DESC LIMIT 50");
+            if ($qL) {
+                $qL->bind_param('ss', $mesRef, $mesRef);
+                $qL->execute();
+                $resL = $qL->get_result();
+                while ($r = $resL->fetch_assoc()) $listaVendas[] = $r;
+                $qL->close();
+            }
+            $resultado['lista_vendas'] = $listaVendas;
 
-        // Oficina e Produtos no mês pedido
-        $qOS = $conn->prepare("SELECT COUNT(*) AS qtd, COALESCE(SUM(valor_servico),0) AS total FROM ordens_servico WHERE DATE_FORMAT(data_entrada, '%Y-%m') = ?");
-        if ($qOS) {
-            $qOS->bind_param('s', $mesRef);
-            $qOS->execute();
-            $resultado['oficina_os_mes'] = $qOS->get_result()->fetch_assoc();
-            $qOS->close();
+            // Consulta oficina de forma segura (usa SELECT * para não quebrar por nome de coluna)
+            $qOS = $conn->prepare("SELECT COUNT(*) AS qtd FROM ordens_servico WHERE DATE_FORMAT(data_entrada, '%Y-%m') = ?");
+            if ($qOS) {
+                $qOS->bind_param('s', $mesRef);
+                $qOS->execute();
+                $resultado['oficina_os_mes'] = $qOS->get_result()->fetch_assoc();
+                $qOS->close();
+            }
         }
-    }
 
-    // Estoque atual de motos disponíveis
-    $disp = [];
-    $qEst = $conn->query("SELECT nome_moto, cor_moto, chassi, ano_modelo FROM estoque_motos WHERE status_estoque = 'Disponível' ORDER BY nome_moto ASC");
-    if ($qEst) {
-        while ($r = $qEst->fetch_assoc()) $disp[] = $r;
-    }
-    $resultado['estoque_motos_disponiveis'] = $disp;
+        $disp = [];
+        $qEst = $conn->query("SELECT nome_moto, cor_moto, chassi, ano_modelo FROM estoque_motos WHERE status_estoque = 'Disponível' ORDER BY nome_moto ASC");
+        if ($qEst) {
+            while ($r = $qEst->fetch_assoc()) $disp[] = $r;
+        }
+        $resultado['estoque_motos_disponiveis'] = $disp;
 
-    // Histórico geral de todos os meses
-    $hist = [];
-    $qHist = $conn->query("SELECT COALESCE(NULLIF(mes_referencia,''), DATE_FORMAT(data_venda, '%Y-%m')) AS mes, COUNT(*) AS qtd, COALESCE(SUM(total),0) AS faturamento FROM vendas_motos GROUP BY mes ORDER BY mes DESC LIMIT 12");
-    if ($qHist) {
-        while ($r = $qHist->fetch_assoc()) $hist[] = $r;
+        $hist = [];
+        $qHist = $conn->query("SELECT COALESCE(NULLIF(mes_referencia,''), DATE_FORMAT(data_venda, '%Y-%m')) AS mes, COUNT(*) AS qtd, COALESCE(SUM(total),0) AS faturamento FROM vendas_motos GROUP BY mes ORDER BY mes DESC LIMIT 12");
+        if ($qHist) {
+            while ($r = $qHist->fetch_assoc()) $hist[] = $r;
+        }
+        $resultado['historico_mensal'] = $hist;
+
+    } catch (Throwable $e) {
+        $resultado['aviso_consulta'] = $e->getMessage();
     }
-    $resultado['historico_mensal'] = $hist;
 
     return $resultado;
 }
