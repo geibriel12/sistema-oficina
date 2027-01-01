@@ -267,24 +267,26 @@ SUAS REGRAS DE ATENDIMENTO:
 4. Fale como um recepcionista ágil, educado e direto, usando tópicos curtos.";
 
 $tools = [
-    [
+   [
         'type' => 'function',
-        'name' => 'gerenciar_estoque_motos',
-        'description' => 'Apaga todas as motos do estoque atual (apagar_tudo) ou remove uma moto específica pelo chassi (apagar_chassi).',
-        'parameters' => [
-            'type' => 'object',
-            'properties' => [
-                'acao' => [
-                    'type' => 'string',
-                    'enum' => ['apagar_tudo', 'apagar_chassi'],
-                    'description' => 'Use apagar_tudo para limpar todo o estoque ou apagar_chassi para remover apenas um chassi.'
+        'function' => [
+            'name' => 'gerenciar_estoque_motos',
+            'description' => 'Apaga todas as motos do estoque atual (apagar_tudo) ou remove uma moto específica pelo chassi (apagar_chassi).',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => [
+                    'acao' => [
+                        'type' => 'string',
+                        'enum' => ['apagar_tudo', 'apagar_chassi'],
+                        'description' => 'Use apagar_tudo para limpar todo o estoque ou apagar_chassi para remover apenas um chassi.'
+                    ],
+                    'chassi' => [
+                        'type' => 'string',
+                        'description' => 'Número do chassi (obrigatório apenas se acao for apagar_chassi).'
+                    ]
                 ],
-                'chassi' => [
-                    'type' => 'string',
-                    'description' => 'Número do chassi (obrigatório apenas se acao for apagar_chassi).'
-                ]
-            ],
-            'required' => ['acao']
+                'required' => ['acao']
+            ]
         ]
     ],
     [
