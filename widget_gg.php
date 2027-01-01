@@ -27,18 +27,17 @@
     transform: scale(1.06);
     background: #1f2937;
 }
-
 #gg-janela {
     position: fixed;
-    bottom: 70px;
-    right: 18px;
-    width: 390px;
-    max-width: calc(100vw - 24px);
-    height: 570px;
-    max-height: calc(100vh - 90px);
+    bottom: 68px;
+    right: 16px;
+    width: 315px;
+    max-width: calc(100vw - 32px);
+    height: 390px;
+    max-height: 55vh;
     background: #ffffff;
     border-radius: 12px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.35);
     border: 1px solid #cbd5e1;
     display: none;
     flex-direction: column;
