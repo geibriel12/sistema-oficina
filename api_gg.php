@@ -52,7 +52,7 @@ function inserirDinamico($conn, $tabela, $dados) {
     return $ok;
 }
 
-// Ferramenta 1: Lançar Lote de Motos no Estoque (descontando chassis já vendidos)
+// Ferramenta 1: Lançar Lote de Motos no Estoque (já preenchendo mes_referencia para aparecer na tabela)
 function executarLancarEstoque($conn, $args) {
     $motos = $args['motos'] ?? [];
     $inseridas = 0;
@@ -60,6 +60,8 @@ function executarLancarEstoque($conn, $args) {
     $jaVendidas = 0;
     $detalhes = [];
     $listaVendidas = [];
+    $mesRefAtual = date('Y-m');
+    $hoje = date('Y-m-d');
 
     foreach ($motos as $m) {
         $chassi = strtoupper(trim($m['chassi'] ?? ''));
@@ -90,6 +92,8 @@ function executarLancarEstoque($conn, $args) {
             $chk->bind_param('s', $chassi);
             $chk->execute();
             if ($chk->get_result()->num_rows > 0) {
+                // Atualiza mes_referencia caso já existisse sem aparecer na tabela
+                $conn->query("UPDATE estoque_motos SET mes_referencia = '$mesRefAtual', status_estoque = 'Disponível' WHERE UPPER(TRIM(chassi)) = '$chassi'");
                 $duplicadas++;
                 $chk->close();
                 continue;
@@ -97,30 +101,69 @@ function executarLancarEstoque($conn, $args) {
             $chk->close();
         }
 
-      $dadosMoto = [
+        $anoMod = trim($m['ano_modelo'] ?? date('Y'));
+        $partesAno = explode('/', $anoMod);
+        $anoFab = trim($partesAno[0] ?? date('Y'));
+
+        $dadosMoto = [
             'modelo_moto'    => trim($m['modelo'] ?? 'Moto Shineray'),
             'nome_moto'      => trim($m['modelo'] ?? 'Moto Shineray'),
             'cor_moto'       => strtoupper(trim($m['cor'] ?? '')),
             'cor'            => strtoupper(trim($m['cor'] ?? '')),
             'chassi'         => $chassi,
-            'ano_modelo'     => trim($m['ano_modelo'] ?? date('Y')),
+            'ano_fab'        => $anoFab,
+            'ano_modelo'     => $anoMod,
             'status_estoque' => 'Disponível',
-            'data_entrada'   => date('Y-m-d')
+            'data_entrada'   => $hoje,
+            'mes_referencia' => $mesRefAtual
         ];
 
         if (inserirDinamico($conn, 'estoque_motos', $dadosMoto)) {
             $inseridas++;
-            $detalhes[] = "{$dadosMoto['nome_moto']} ({$dadosMoto['cor_moto']}) - $chassi";
+            $detalhes[] = "{$dadosMoto['modelo_moto']} ({$dadosMoto['cor_moto']}) - $chassi";
         }
     }
 
     return [
         'inseridas_disponiveis' => $inseridas,
         'descontadas_ja_vendidas' => $jaVendidas,
-        'duplicadas_ignoradas' => $duplicadas,
+        'duplicadas_atualizadas' => $duplicadas,
         'motos_salvas' => $detalhes,
         'motos_ja_vendidas' => $listaVendidas
     ];
+}
+
+// Ferramenta 4: Apagar Todo o Estoque ou Remover um Chassi Específico
+function executarGerenciarEstoque($conn, $args) {
+    $acao = trim($args['acao'] ?? '');
+    $chassi = strtoupper(trim($args['chassi'] ?? ''));
+
+    if ($acao === 'apagar_tudo') {
+        $resTotal = $conn->query("SELECT COUNT(*) AS qtd FROM estoque_motos")->fetch_assoc();
+        $qtd = (int)($resTotal['qtd'] ?? 0);
+        $conn->query("DELETE FROM estoque_motos");
+        return [
+            'sucesso' => true,
+            'acao' => 'apagar_tudo',
+            'removidas' => $qtd
+        ];
+    }
+
+    if ($acao === 'apagar_chassi' && !empty($chassi)) {
+        $stmt = $conn->prepare("DELETE FROM estoque_motos WHERE UPPER(TRIM(chassi)) = ?");
+        $stmt->bind_param('s', $chassi);
+        $stmt->execute();
+        $afetadas = $stmt->affected_rows;
+        $stmt->close();
+        return [
+            'sucesso' => $afetadas > 0,
+            'acao' => 'apagar_chassi',
+            'chassi' => $chassi,
+            'removidas' => $afetadas
+        ];
+    }
+
+    return ['sucesso' => false, 'erro' => 'Ação inválida'];
 }
 
 // Ferramenta 2: Consultar Qualquer Mês Passado, Estoque, Vendedores ou Oficina
@@ -213,7 +256,8 @@ $osFila = $conn->query("SELECT COUNT(*) AS qtd FROM ordens_servico WHERE status 
 $instrucoes = "Você é o GG Assistente, o recepcionista virtual e braço direito operacional do SISTEMA G3 (concessionária Shineray, oficina e loja de peças).
 Hoje é " . date('d/m/Y') . ".
 Resumo rápido: Mês atual ($mesAtual): {$vendasMes['qtd']} vendas | Mês passado ($mesPassado): {$vendasMesAnt['qtd']} vendas (R$ " . number_format((float)$vendasMesAnt['fat'], 2, ',', '.') . ") | Motos disponíveis: {$estoqueMotos['qtd']} | OS na fila: {$osFila['qtd']}.
-
+5. APAGAR ESTOQUE: Se o usuário pedir para apagar todo o estoque atual ou remover um chassi específico, chame imediatamente `gerenciar_estoque_motos` (`acao: 'apagar_tudo'` ou `'apagar_chassi'`) e confirme a exclusão.
+6. LISTAR MOTOS COM CHASSI COPIÁVEL: Sempre que listar motos disponíveis no estoque, mostre o Modelo, Cor, Ano e coloque o chassi dentro de [COPIAR]CHASSI_AQUI[/COPIAR] (ou todos os chassis organizados) para que o usuário consiga copiar com um clique no celular.
 SUAS REGRAS DE ATENDIMENTO:
 1. CONSULTAR QUALQUER MÊS, HISTÓRICO, ESTOQUE OU OFICINA: Sempre que o usuário perguntar sobre vendas de meses passados (ex: 'mês passado', 'dezembro de 2026', '12/2026', 'novembro', 'historico'), vendedores, modelos vendidos ou estoque, chame IMEDIATAMENTE a ferramenta `consultar_dados_sistema` passando `mes_referencia` no formato 'YYYY-MM' (ex: '2026-12'). Nunca diga que não tem acesso a dados passados!
 2. LANÇAR MOTOS NO ESTOQUE POR PRINT/PDF: Sempre que o usuário enviar foto, print ou PDF de relação/nota de motos que chegaram, extraia TODAS as linhas e chame `lancar_estoque_motos`.
@@ -223,6 +267,26 @@ SUAS REGRAS DE ATENDIMENTO:
 4. Fale como um recepcionista ágil, educado e direto, usando tópicos curtos.";
 
 $tools = [
+    [
+        'type' => 'function',
+        'name' => 'gerenciar_estoque_motos',
+        'description' => 'Apaga todas as motos do estoque atual (apagar_tudo) ou remove uma moto específica pelo chassi (apagar_chassi).',
+        'parameters' => [
+            'type' => 'object',
+            'properties' => [
+                'acao' => [
+                    'type' => 'string',
+                    'enum' => ['apagar_tudo', 'apagar_chassi'],
+                    'description' => 'Use apagar_tudo para limpar todo o estoque ou apagar_chassi para remover apenas um chassi.'
+                ],
+                'chassi' => [
+                    'type' => 'string',
+                    'description' => 'Número do chassi (obrigatório apenas se acao for apagar_chassi).'
+                ]
+            ],
+            'required' => ['acao']
+        ]
+    ],
     [
         'type' => 'function',
         'function' => [
@@ -349,11 +413,12 @@ if (!empty($msgAssistente['tool_calls'])) {
     foreach ($msgAssistente['tool_calls'] as $toolCall) {
         $nomeFunc = $toolCall['function']['name'];
         $args = json_decode($toolCall['function']['arguments'], true) ?: [];
-
-        if ($nomeFunc === 'lancar_estoque_motos') {
+if ($nomeFunc === 'lancar_estoque_motos') {
             $resultadoFunc = executarLancarEstoque($conn, $args);
         } elseif ($nomeFunc === 'consultar_dados_sistema') {
             $resultadoFunc = executarConsultarSistema($conn, $args);
+        } elseif ($nomeFunc === 'gerenciar_estoque_motos') {
+            $resultadoFunc = executarGerenciarEstoque($conn, $args);
         } else {
             $resultadoFunc = ['erro' => 'Função desconhecida'];
         }
