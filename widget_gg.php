@@ -332,10 +332,27 @@
 let arquivoSelecionadoGG = null;
 let blobNitidoAtualGG = null;
 
+let ggSaudacaoExibida = false;
+
 function toggleGG() {
     const j = document.getElementById('gg-janela');
-    j.style.display = (j.style.display === 'flex') ? 'none' : 'flex';
-    if (j.style.display === 'flex') {
+    const abrindo = (j.style.display !== 'flex');
+    j.style.display = abrindo ? 'flex' : 'none';
+
+    if (abrindo) {
+        if (!ggSaudacaoExibida) {
+            ggSaudacaoExibida = true;
+            const hora = new Date().getHours();
+            const periodo = hora < 12 ? 'Bom dia' : (hora < 18 ? 'Boa tarde' : 'Boa noite');
+            const setor = window.location.pathname.includes('loja') ? 'Loja de Motos' : 'Oficina e Peças';
+
+            const area = document.getElementById('gg-mensagens');
+            area.innerHTML = '<div class="gg-msg gg-bot">'
+                + '<strong>' + periodo + '. Bem-vindo ao GG Assistente G3.</strong><br><br>'
+                + 'Você está no módulo <strong>' + setor + '</strong>. Como posso auxiliar na operação agora?<br>'
+                + '<span style="color:#64748b; font-size:0.82rem;">• Use o menu <strong>☰</strong> acima para relatórios rápidos ou envie prints e documentos abaixo.</span>'
+                + '</div>';
+        }
         document.getElementById('gg-input-texto').focus();
     } else {
         document.getElementById('gg-menu-drawer').style.display = 'none';
