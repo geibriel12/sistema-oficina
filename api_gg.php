@@ -53,19 +53,43 @@ function inserirDinamico($conn, $tabela, $dados) {
     return $ok;
 }
 
-// Ferramenta Única: Lançar Lote de Motos no Estoque
+ // Ferramenta Única: Lançar Lote de Motos no Estoque (já descontando chassis vendidos)
 function executarLancarEstoque($conn, $args) {
     $motos = $args['motos'] ?? [];
     $inseridas = 0;
     $duplicadas = 0;
+    $jaVendidas = 0;
     $detalhes = [];
+    $listaVendidas = [];
 
     foreach ($motos as $m) {
         $chassi = strtoupper(trim($m['chassi'] ?? ''));
         if (empty($chassi)) continue;
 
-        // Evita duplicar chassi já cadastrado no estoque
-        $chk = $conn->prepare("SELECT id FROM estoque_motos WHERE chassi = ? LIMIT 1");
+        // 1. Verifica se o chassi já foi vendido na planilha vendas_motos
+        $chkVenda = $conn->prepare("SELECT id, cliente FROM vendas_motos WHERE UPPER(TRIM(chassi)) = ? LIMIT 1");
+        if ($chkVenda) {
+            $chkVenda->bind_param('s', $chassi);
+            $chkVenda->execute();
+            $resVenda = $chkVenda->get_result()->fetch_assoc();
+            $chkVenda->close();
+
+            if ($resVenda) {
+                $jaVendidas++;
+                $listaVendidas[] = "$chassi (vendida para {$resVenda['cliente']})";
+                // Se já estava no estoque, garante que fique como Vendida
+                $up = $conn->prepare("UPDATE estoque_motos SET status_estoque = 'Vendida' WHERE UPPER(TRIM(chassi)) = ?");
+                if ($up) {
+                    $up->bind_param('s', $chassi);
+                    $up->execute();
+                    $up->close();
+                }
+                continue;
+            }
+        }
+
+        // 2. Evita duplicar chassi já cadastrado no estoque
+        $chk = $conn->prepare("SELECT id FROM estoque_motos WHERE UPPER(TRIM(chassi)) = ? LIMIT 1");
         if ($chk) {
             $chk->bind_param('s', $chassi);
             $chk->execute();
@@ -77,6 +101,7 @@ function executarLancarEstoque($conn, $args) {
             $chk->close();
         }
 
+        // 3. Cadastra no estoque como Disponível
         $dadosMoto = [
             'nome_moto'      => trim($m['modelo'] ?? 'Moto Shineray'),
             'cor_moto'       => strtoupper(trim($m['cor'] ?? '')),
@@ -93,9 +118,11 @@ function executarLancarEstoque($conn, $args) {
     }
 
     return [
-        'inseridas' => $inseridas,
-        'duplicadas' => $duplicadas,
-        'motos_salvas' => $detalhes
+        'inseridas_disponiveis' => $inseridas,
+        'descontadas_ja_vendidas' => $jaVendidas,
+        'duplicadas_ignoradas' => $duplicadas,
+        'motos_salvas' => $detalhes,
+        'motos_ja_vendidas' => $listaVendidas
     ];
 }
 // Coleta indicadores atuais do sistema
