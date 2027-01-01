@@ -22,108 +22,136 @@ if (empty($mensagem) && empty($_FILES['anexo']['tmp_name'])) {
     exit;
 }
 
-// 1. Coleta contexto resumido e atualizado do banco de dados do SISTEMA G3
+// Descobre as colunas reais da tabela estoque_motos e insere com segurança
+function inserirDinamico($conn, $tabela, $dados) {
+    $colunasTabela = [];
+    $res = $conn->query("SHOW COLUMNS FROM `$tabela`");
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $colunasTabela[] = $row['Field'];
+        }
+    }
+    $campos = [];
+    $valores = [];
+    $tipos = '';
+    foreach ($dados as $col => $val) {
+        if (in_array($col, $colunasTabela, true) && $val !== null && $val !== '') {
+            $campos[] = "`$col`";
+            $valores[] = $val;
+            $tipos .= is_float($val) || is_int($val) ? 'd' : 's';
+        }
+    }
+    if (empty($campos)) return false;
+
+    $placeholders = implode(', ', array_fill(0, count($campos), '?'));
+    $sql = "INSERT INTO `$tabela` (" . implode(', ', $campos) . ") VALUES ($placeholders)";
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) return false;
+    $stmt->bind_param($tipos, ...$valores);
+    $ok = $stmt->execute();
+    $stmt->close();
+    return $ok;
+}
+
+// Ferramenta Única: Lançar Lote de Motos no Estoque
+function executarLancarEstoque($conn, $args) {
+    $motos = $args['motos'] ?? [];
+    $inseridas = 0;
+    $duplicadas = 0;
+    $detalhes = [];
+
+    foreach ($motos as $m) {
+        $chassi = strtoupper(trim($m['chassi'] ?? ''));
+        if (empty($chassi)) continue;
+
+        // Evita duplicar chassi já cadastrado no estoque
+        $chk = $conn->prepare("SELECT id FROM estoque_motos WHERE chassi = ? LIMIT 1");
+        if ($chk) {
+            $chk->bind_param('s', $chassi);
+            $chk->execute();
+            if ($chk->get_result()->num_rows > 0) {
+                $duplicadas++;
+                $chk->close();
+                continue;
+            }
+            $chk->close();
+        }
+
+        $dadosMoto = [
+            'nome_moto'      => trim($m['modelo'] ?? 'Moto Shineray'),
+            'cor_moto'       => strtoupper(trim($m['cor'] ?? '')),
+            'chassi'         => $chassi,
+            'ano_modelo'     => trim($m['ano_modelo'] ?? date('Y')),
+            'status_estoque' => 'Disponível',
+            'data_entrada'   => date('Y-m-d')
+        ];
+
+        if (inserirDinamico($conn, 'estoque_motos', $dadosMoto)) {
+            $inseridas++;
+            $detalhes[] = "{$dadosMoto['nome_moto']} ({$dadosMoto['cor_moto']}) - $chassi";
+        }
+    }
+
+    return [
+        'inseridas' => $inseridas,
+        'duplicadas' => $duplicadas,
+        'motos_salvas' => $detalhes
+    ];
+}
+// Coleta indicadores atuais do sistema
 $mesAtual = date('Y-m');
 $hoje = date('Y-m-d');
-
 $vendasMes = $conn->query("SELECT COUNT(*) AS qtd, COALESCE(SUM(total),0) AS fat FROM vendas_motos WHERE mes_referencia = '$mesAtual'")->fetch_assoc();
 $vendasHoje = $conn->query("SELECT COUNT(*) AS qtd, COALESCE(SUM(total),0) AS fat FROM vendas_motos WHERE data_venda = '$hoje'")->fetch_assoc();
 $estoqueMotos = $conn->query("SELECT COUNT(*) AS qtd FROM estoque_motos WHERE status_estoque = 'Disponível'")->fetch_assoc();
 $osFila = $conn->query("SELECT COUNT(*) AS qtd FROM ordens_servico WHERE status = 'Na Fila'")->fetch_assoc();
-$pecasBaixas = $conn->query("SELECT COUNT(*) AS qtd FROM estoque_pecas WHERE quantidade <= 2")->fetch_assoc();
 
-// Últimas 5 motos disponíveis para consulta rápida
-$listaDisp = [];
-$qM = $conn->query("SELECT nome_moto, cor_moto, chassi, ano_modelo FROM estoque_motos WHERE status_estoque = 'Disponível' ORDER BY id DESC LIMIT 8");
-if ($qM) {
-    while ($r = $qM->fetch_assoc()) {
-        $listaDisp[] = "{$r['nome_moto']} ({$r['cor_moto']}, {$r['ano_modelo']}, Chassi: {$r['chassi']})";
-    }
-}
+$instrucoes = "Você é o GG Assistente, o recepcionista virtual e operador de estoque do SISTEMA G3 (concessionária Shineray, oficina e loja de peças).
+Hoje é " . date('d/m/Y') . ".
+Resumo atual: Vendas hoje: {$vendasHoje['qtd']} (R$ " . number_format((float)$vendasHoje['fat'], 2, ',', '.') . ") | Vendas no mês: {$vendasMes['qtd']} | Motos disponíveis no estoque: {$estoqueMotos['qtd']} | OS na fila: {$osFila['qtd']}.
 
-$contextoSistema = "DADOS ATUAIS DO SISTEMA G3 (Hoje: " . date('d/m/Y') . "):
-- Vendas de Motos Hoje: {$vendasHoje['qtd']} un. (Total: R$ " . number_format((float)$vendasHoje['fat'], 2, ',', '.') . ")
-- Vendas de Motos no Mês ($mesAtual): {$vendasMes['qtd']} un. (Faturamento: R$ " . number_format((float)$vendasMes['fat'], 2, ',', '.') . ")
-- Motos Disponíveis em Estoque: {$estoqueMotos['qtd']} unidades. Exemplos recentes: " . (empty($listaDisp) ? 'Nenhuma' : implode('; ', $listaDisp)) . "
-- Oficina (OS na Fila aguardando mecânico): {$osFila['qtd']} motos.
-- Peças com estoque baixo (<= 2 un.): {$pecasBaixas['qtd']} itens.
-- Tela onde o usuário está agora: $paginaAtual.";
+SUAS REGRAS DE ATENDIMENTO:
+1. LANÇAR MOTOS NO ESTOQUE POR PRINT/PDF: Sempre que o usuário enviar uma foto, print ou PDF de relação/nota de motos que chegaram (ou pedir para cadastrar motos), extraia TODAS as linhas e chame imediatamente `lancar_estoque_motos`.
+   - Guia para planilhas de fábrica Shineray: a coluna rosa com 17 caracteres começando com '99H...' é o CHASSI; a coluna logo ao lado é a COR; os dois anos (ex: 2027 e 2026) formam o ano_modelo '2026/2027'. Identifique o modelo pelo prefixo do chassi + cilindrada (ex: 99HFHS050 = Phoenix 50, 99HNJ1125 = New Jet 125, 99HNG1175 / 99HSHF175 = SHI 175, 99HRJ1125 = Rio 125, 99HCS2170 = Storm 200 / Free 150, 99HULF150 = Urban 150).
+   - Após cadastrar, informe quantas motos foram adicionadas (e se houve alguma duplicada ignorada), mostre a lista resumida e inclua [BOTAO:Ver Estoque de Motos|loja.php?aba=estoque].
+2. OUTROS PDFs, PRINTS OU TEXTOS: Se o usuário enviar comprovante de Pix, dados de cliente, ficha de banco ou qualquer outro documento, NÃO salve no banco — apenas leia, organize os dados linha por linha e coloque um bloco limpo entre [COPIAR] e [/COPIAR] para ele copiar.
+3. Fale de forma simples, educada, curta e direta como um recepcionista.";
 
-// 2. Instruções de personalidade (Recepcionista + Extrator Universal + Botões Inteligentes)
-$instrucoes = "Você é o GG Assistente, o recepcionista virtual e braço direito operacional do SISTEMA G3 (concessionária de motos, oficina e loja de peças).
+$tools = [
+    [
+        'type' => 'function',
+        'function' => [
+            'name' => 'lancar_estoque_motos',
+            'description' => 'Cadastra uma ou várias motos novas no estoque (estoque_motos) a partir de um print, PDF ou lista enviada.',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => [
+                    'motos' => [
+                        'type' => 'array',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'modelo'     => ['type' => 'string', 'description' => 'Nome/modelo da moto'],
+                                'cor'        => ['type' => 'string', 'description' => 'Cor da moto'],
+                                'chassi'     => ['type' => 'string', 'description' => 'Chassi de 17 caracteres'],
+                                'ano_modelo' => ['type' => 'string', 'description' => 'Ano fabricação/modelo (ex: 2026/2027)']
+                            ],
+                            'required' => ['modelo', 'cor', 'chassi']
+                        ]
+                    ]
+                ],
+                'required' => ['motos']
+            ]
+        ]
+    ]
+];
 
-REGRAS DE ATENDIMENTO E CLAREZA:
-1. Fale como um recepcionista humano, educado, ágil e direto. Use linguagem simples, sem termos técnicos de informática.
-2. Nunca escreva textos longos ou confusos. Use tópicos curtos, negrito nos valores/nomes e vá direto ao que a pessoa precisa.
-3. Se o usuário enviar QUALQUER PDF ou PRINT (comprovante de Pix, nota fiscal, ficha de banco, documento de cliente, conversa, orçamento, etc.):
-   - Identifique automaticamente o que é o documento.
-   - Extraia TODOS os dados úteis organizados linha por linha.
-   - Sempre gere ao final um bloco limpo marcado exatamente entre [COPIAR] e [/COPIAR] com os dados formatados prontos para o usuário clicar e colar na planilha ou no WhatsApp.
-4. BOTÕES INTELIGENTES DE NAVEGAÇÃO: Sempre que fizer sentido direcionar o usuário para uma tela do sistema, insira no final da resposta um ou mais botões usando exatamente este formato:
-   [BOTAO:Texto do Botão|url_destino]
-   Use apenas estas URLs válidas do sistema:
-   - Recepção / Abrir OS Oficina: index.php?aba=vendedor
-   - Fila Técnica do Mecânico: index.php?aba=mecanico
-   - Montagem de Lotes: index.php?aba=montagens
-   - Estoque de Peças: index.php?aba=estoque
-   - Adm Oficina / Financeiro: index.php?aba=adm
-   - Planilha de Vendas de Motos: loja.php?aba=vendas
-   - Estoque de Motos: loja.php?aba=estoque
-   - Vender Peça / Produto: loja.php?aba=produtos
-   - Pós-Venda / Gastos: loja.php?aba=posvenda
-   - Adm Loja / Lançar Venda: loja.php?aba=adm
-
-$contextoSistema";
-
-// 3. Monta o conteúdo para a API da OpenAI (Texto + Imagem ou PDF)
 $conteudoUsuario = [];
-
-if (!empty($mensagem)) {
-    $conteudoUsuario[] = [
-        'type' => 'input_text',
-        'text' => $mensagem
-    ];
-} else {
-    $conteudoUsuario[] = [
-        'type' => 'input_text',
-        'text' => 'Analise este arquivo anexo, me diga o que é e extraia todos os dados principais de forma clara e pronta para eu copiar.'
-    ];
-}
-
-if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['tmp_name'])) {
-    $tmpPath  = $_FILES['anexo']['tmp_name'];
-    $nomeArq  = $_FILES['anexo']['name'];
-    $mimeType = mime_content_type($tmpPath) ?: $_FILES['anexo']['type'];
-    $base64   = base64_encode(file_get_contents($tmpPath));
-
-    if ($mimeType === 'application/pdf') {
-        $conteudoUsuario[] = [
-            'type' => 'input_file',
-            'filename' => $nomeArq,
-            'file_data' => "data:application/pdf;base64,$base64"
-        ];
-    } elseif (strpos($mimeType, 'image/') === 0) {
-        $conteudoUsuario[] = [
-            'type' => 'input_image',
-            'image_url' => "data:$mimeType;base64,$base64"
-        ];
-    } else {
-        echo json_encode(['erro' => 'Formato não suportado. Envie apenas imagens (print/foto) ou PDF.']);
-        exit;
-    }
-}
-
-// 3. Monta o conteúdo para a API da OpenAI (Chat Completions com Texto, Print e PDF)
-$conteudoUsuario = [];
-
 $textoPrompt = !empty($mensagem)
     ? $mensagem
-    : 'Analise este arquivo anexo, me diga o que é e extraia todos os dados principais de forma clara e pronta para eu copiar.';
+    : 'Analise este arquivo anexo. Se for uma relação/nota de motos, lance todas no estoque automaticamente. Caso contrário, extraia os dados organizados para eu copiar.';
 
-$conteudoUsuario[] = [
-    'type' => 'text',
-    'text' => $textoPrompt
-];
+$conteudoUsuario[] = ['type' => 'text', 'text' => $textoPrompt];
 
 if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['tmp_name'])) {
     $tmpPath  = $_FILES['anexo']['tmp_name'];
@@ -134,17 +162,12 @@ if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['t
     if ($mimeType === 'application/pdf') {
         $conteudoUsuario[] = [
             'type' => 'file',
-            'file' => [
-                'filename' => $nomeArq,
-                'file_data' => "data:application/pdf;base64,$base64"
-            ]
+            'file' => ['filename' => $nomeArq, 'file_data' => "data:application/pdf;base64,$base64"]
         ];
     } elseif (strpos($mimeType, 'image/') === 0) {
         $conteudoUsuario[] = [
             'type' => 'image_url',
-            'image_url' => [
-                'url' => "data:$mimeType;base64,$base64"
-            ]
+            'image_url' => ['url' => "data:$mimeType;base64,$base64"]
         ];
     } else {
         echo json_encode(['erro' => 'Formato não suportado. Envie apenas imagens (print/foto) ou PDF.']);
@@ -152,54 +175,79 @@ if (!empty($_FILES['anexo']['tmp_name']) && is_uploaded_file($_FILES['anexo']['t
     }
 }
 
-$payload = [
-    'model' => 'gpt-4o-mini',
-    'messages' => [
-        [
-            'role' => 'system',
-            'content' => $instrucoes
-        ],
-        [
-            'role' => 'user',
-            'content' => $conteudoUsuario
-        ]
-    ]
+$messages = [
+    ['role' => 'system', 'content' => $instrucoes],
+    ['role' => 'user', 'content' => $conteudoUsuario]
 ];
 
 $urlOpenAI = 'https://api' . '.openai' . '.com/v1/chat/completions';
 
-$ch = curl_init($urlOpenAI);
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_POST => true,
-    CURLOPT_HTTPHEADER => [
-        'Content-Type: application/json',
-        'Authorization: Bearer ' . $apiKey
-    ],
-    CURLOPT_POSTFIELDS => json_encode($payload),
-    CURLOPT_TIMEOUT => 45
-]);
+function chamarOpenAI($url, $apiKey, $messages, $tools) {
+    $payload = [
+        'model' => 'gpt-4o-mini',
+        'messages' => $messages,
+        'tools' => $tools,
+        'tool_choice' => 'auto'
+    ];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey
+        ],
+        CURLOPT_POSTFIELDS => json_encode($payload),
+        CURLOPT_TIMEOUT => 55
+    ]);
+    $res = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    return [$code, $res, $err];
+}
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$curlErr  = curl_error($ch);
-curl_close($ch);
+list($httpCode, $response, $curlErr) = chamarOpenAI($urlOpenAI, $apiKey, $messages, $tools);
 
 if ($curlErr) {
-    echo json_encode(['erro' => 'Falha de conexão com a OpenAI: ' . $curlErr]);
+    echo json_encode(['erro' => 'Falha de conexão: ' . $curlErr]);
     exit;
 }
 
 $data = json_decode($response, true);
-
 if ($httpCode !== 200) {
-    $msgErro = $data['error']['message'] ?? 'Erro HTTP ' . $httpCode . ' na OpenAI.';
-    echo json_encode(['erro' => 'OpenAI: ' . $msgErro]);
+    echo json_encode(['erro' => 'OpenAI: ' . ($data['error']['message'] ?? 'Erro HTTP ' . $httpCode)]);
     exit;
 }
 
-$textoResposta = $data['choices'][0]['message']['content'] ?? '';
+$msgAssistente = $data['choices'][0]['message'] ?? [];
 
-echo json_encode([
-    'resposta' => $textoResposta ?: 'Não consegui gerar uma resposta agora. Tente novamente.'
-]);
+// Se a IA decidiu lançar motos no estoque
+if (!empty($msgAssistente['tool_calls'])) {
+    $messages[] = $msgAssistente;
+
+    foreach ($msgAssistente['tool_calls'] as $toolCall) {
+        $nomeFunc = $toolCall['function']['name'];
+        $args = json_decode($toolCall['function']['arguments'], true) ?: [];
+
+        if ($nomeFunc === 'lancar_estoque_motos') {
+            $resultadoFunc = executarLancarEstoque($conn, $args);
+        } else {
+            $resultadoFunc = ['erro' => 'Função desconhecida'];
+        }
+
+        $messages[] = [
+            'role' => 'tool',
+            'tool_call_id' => $toolCall['id'],
+            'content' => json_encode($resultadoFunc, JSON_UNESCAPED_UNICODE)
+        ];
+    }
+
+    list($httpCode2, $response2, $curlErr2) = chamarOpenAI($urlOpenAI, $apiKey, $messages, $tools);
+    $data2 = json_decode($response2, true);
+    $textoFinal = $data2['choices'][0]['message']['content'] ?? 'Motos cadastradas no estoque!';
+} else {
+    $textoFinal = $msgAssistente['content'] ?? 'Não consegui processar sua solicitação.';
+}
+
+echo json_encode(['resposta' => $textoFinal]);
