@@ -97,9 +97,11 @@ function executarLancarEstoque($conn, $args) {
             $chk->close();
         }
 
-        $dadosMoto = [
+      $dadosMoto = [
+            'modelo_moto'    => trim($m['modelo'] ?? 'Moto Shineray'),
             'nome_moto'      => trim($m['modelo'] ?? 'Moto Shineray'),
             'cor_moto'       => strtoupper(trim($m['cor'] ?? '')),
+            'cor'            => strtoupper(trim($m['cor'] ?? '')),
             'chassi'         => $chassi,
             'ano_modelo'     => trim($m['ano_modelo'] ?? date('Y')),
             'status_estoque' => 'Disponível',
